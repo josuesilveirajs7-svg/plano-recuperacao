@@ -48,6 +48,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nw.main{background:var(--lime);color:#10211d;border-color:var(--lime)}.nw.main span,.nw.main small{color:#2c4a42}
 .nw button{justify-self:start;background:none;border:0;padding:4px 0;color:inherit;text-decoration:underline;font:500 13px Inter,sans-serif;cursor:pointer;min-height:32px}
 .nw input{width:100%;min-height:40px;border-radius:8px;border:1px solid #2c4a42;padding:6px 8px;font-size:16px;color:#10211d;background:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin:4px 0 8px;background:var(--card)}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 14px;min-height:36px;font:500 14px Inter,sans-serif;color:var(--soft);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink,#10211d);color:#fff}
 .mnav{display:flex;align-items:center;gap:8px;margin-top:14px}
 .mnav button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:20px;cursor:pointer}
 .mnav button:disabled{opacity:.3;cursor:default}
@@ -176,6 +179,7 @@ h3{font-size:19px;margin-bottom:8px}
 </style>
 <section class="panel band" id="p-desp" hidden><div class="wrap">
   <div class="bar"><h2 style="margin:0">Despesas</h2><button class="btn" type="button" data-new="d">+ Nova despesa</button></div>
+  <div class="seg" role="group" aria-label="Agrupar despesas"><button type="button" data-agr="cat">Por categoria</button><button type="button" data-agr="dia">Por dia</button></div>
   <label class="tog" for="showPaid"><input type="checkbox" id="showPaid" checked>Mostrar as já pagas</label>
   <div id="dList"></div>
 </div></section>
@@ -395,6 +399,7 @@ const MN=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto'
 const mname=ym=>MN[+ym.slice(5)-1]+' de '+ym.slice(0,4);
 const mshort=ym=>MN[+ym.slice(5)-1].slice(0,3)+'/'+ym.slice(2,4);
 const HOL=['2026-12-25','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-01','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-15','2027-11-20','2027-12-25'];
+let agrup='cat';try{agrup=localStorage.getItem('plano-agrup')||'cat'}catch(e){}
 const CATD=['Casa','Agiota','Moto','Família','Cartão','Loja/App','Outro'],CATE=['Salário','Corridas','Outro'];
 const SEED={cfg:{saldo:0,data:'2026-12-11',horas:3,hora:20,cartoes:[]}};
 const SB_URL='https://tzbmbfhzgyjosjbfamew.supabase.co',SB_KEY='sb_publishable_H8ytP1ReaUT2Kp8wYzNgNQ_eejrAEj_',FN=SB_URL+'/functions/v1/avisos';
@@ -531,6 +536,7 @@ function render(){
   $('days').innerHTML=h||'<div class="empty">Nenhuma conta neste mês.</div>';
   const mb=B.buys.filter(o=>o.data.startsWith(month));
   const orcH=contas.filter(c=>c.orc&&c.inicio.slice(0,7)<=month).map(c=>{const I=orcInfo(c,month,marcas);const pct=Math.min(100,I.tot?I.gasto/I.tot*100:0);return `<div class="card" style="margin-bottom:12px"><div class="ch"><b>${esc(c.nome)}</b><span class="muted">${MN[+month.slice(5)-1]}</span></div><div class="cl"><span class="muted">Já gasto</span><b class="num">${brl(I.gasto)}</b><span class="muted num">de ${brl(I.tot)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="cn"><span>Falta: <b class="num">${brl(I.falta)}</b>${I.tkLeft?` · ticket livre ${brl(I.tkLeft)}`:''}</span></div><button class="btn" type="button" data-gasto="${esc(I.oid)}">+ Lançar gasto</button></div>`}).join('');
+  document.querySelectorAll('[data-agr]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.agr===agrup));
   $('dList').innerHTML=orcH+listHTML(mo,'d',null,mb);{const G=cfg.ganhos||{};const real=r2(Object.entries(G).filter(([s])=>s.startsWith(month)).reduce((a,[,g])=>a+(g.v||0),0));const prev=r2(mr.filter(r=>!r.real).reduce((a,r)=>a+r.valor,0));const tot=r2(real+prev);const pct=tot?Math.min(100,real/tot*100):0;
    $('eList').innerHTML=`<div class="card" style="margin-bottom:12px"><div class="ch"><b>Corridas na 99</b><span class="muted">${MN[+month.slice(5)-1]}</span></div><div class="cl"><span class="muted">Já lançado</span><b class="num">${brl(real)}</b><span class="muted num">de ${brl(tot)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="cn"><span>Previsto para os dias que faltam: <b class="num">${brl(prev)}</b></span></div><button class="btn" type="button" data-ganho="${month}">+ Lançar ganho</button></div>`+listHTML(mo,'e',null)}
   let livreT=0;
@@ -542,9 +548,14 @@ function render(){
 }
 function listHTML(mo,tipo,mr,mb){
   const show=tipo==='e'||$('showPaid').checked;const its=mo.filter(o=>o.tipo===tipo&&(show||!o.feito)).concat(mb||[]);
-  const g={};its.forEach(o=>(g[o.data]=g[o.data]||[]).push(o));
-  let h=Object.keys(g).sort().map(s=>`<div class="grp"><div class="gh">${s===TODAY?'Hoje, ':''}${WD[pd(s).getDay()]} ${s.slice(8)}/${s.slice(5,7)}</div>${g[s].map(o=>{const late=tipo==='d'&&!o.feito&&o.data<TODAY;if(o.cartao){const cd=cardBy(o.cartao);return `<div class="it buy">${o.pc?`<input type="checkbox" checked data-done="${esc(o.oid)}" aria-label="Desmarcar: ${esc(o.nome)}">`:`<span class="ctag">${esc(cd?cd.nome:'Cartão')}</span>`}<span><span class="t">${esc(o.nome)}</span><span class="n">${o.pc?'Paga':'No cartão'} no ${esc(cd?cd.nome:'cartão')}${o.pc?' em '+ddmm(o.data):''} · vai para a fatura de ${ddmm(o.fatura)}${o.lab?' · '+esc(o.lab):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span></span>'}</div>`}
-  return `<div class="it ${o.feito?'done':''} ${late?'late':''}"><input type="checkbox" data-done="${esc(o.oid)}" aria-label="${tipo==='d'?'Paga':'Recebida'}: ${esc(o.nome)}"${o.feito?' checked':''}><span><span class="t">${esc(o.nome)}${o.urgente&&!o.feito?'<em>não pode atrasar</em>':''}</span><span class="n">${late?'Atrasada · ':''}${o.fat?'':esc(o.lab||(o.rec?'Todo mês':'Uma vez'))+' · '}${esc(o.cat)}${o.obs?' · '+esc(o.obs):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)||o.fat?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span class="muted">do cenário</span>'}</div>`}).join('')}</div>`).join('');
+  const byCat=tipo==='d'&&agrup==='cat',key=o=>byCat?(o.fat?'Faturas dos cartões':o.cat||'Outro'):o.data;
+  const g={};its.forEach(o=>(g[key(o)]=g[key(o)]||[]).push(o));
+  const sub=k=>r2(g[k].reduce((a,o)=>a+o.valor,0));
+  const keys=byCat?Object.keys(g).sort((a,b)=>(a==='Faturas dos cartões')-(b==='Faturas dos cartões')||sub(b)-sub(a)):Object.keys(g).sort();
+  if(byCat)keys.forEach(k=>g[k].sort((a,b)=>a.data.localeCompare(b.data)));
+  const dt=o=>byCat?`<b>${o.data===TODAY?'Hoje':ddmm(o.data)}</b> · `:'';
+  let h=keys.map(s=>`<div class="grp"><div class="gh">${byCat?`<span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(s)}</span><span class="num">${brl(sub(s))}</span></span>`:`${s===TODAY?'Hoje, ':''}${WD[pd(s).getDay()]} ${s.slice(8)}/${s.slice(5,7)}`}</div>${g[s].map(o=>{const late=tipo==='d'&&!o.feito&&o.data<TODAY;if(o.cartao){const cd=cardBy(o.cartao);return `<div class="it buy">${o.pc?`<input type="checkbox" checked data-done="${esc(o.oid)}" aria-label="Desmarcar: ${esc(o.nome)}">`:`<span class="ctag">${esc(cd?cd.nome:'Cartão')}</span>`}<span><span class="t">${esc(o.nome)}</span><span class="n">${dt(o)}${o.pc?'Paga':'No cartão'} no ${esc(cd?cd.nome:'cartão')}${o.pc?' em '+ddmm(o.data):''} · vai para a fatura de ${ddmm(o.fatura)}${o.lab?' · '+esc(o.lab):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span></span>'}</div>`}
+  return `<div class="it ${o.feito?'done':''} ${late?'late':''}"><input type="checkbox" data-done="${esc(o.oid)}" aria-label="${tipo==='d'?'Paga':'Recebida'}: ${esc(o.nome)}"${o.feito?' checked':''}><span><span class="t">${esc(o.nome)}${o.urgente&&!o.feito?'<em>não pode atrasar</em>':''}</span><span class="n">${dt(o)}${late?'Atrasada · ':''}${o.fat?'':esc(o.lab||(o.rec?'Todo mês':'Uma vez'))+' · '}${byCat?'':esc(o.cat)}${o.obs?(byCat?'':' · ')+esc(o.obs):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)||o.fat?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span class="muted">do cenário</span>'}</div>`}).join('')}</div>`).join('');
   let extra=0;
   if(tipo==='e'&&mr){extra=mr.reduce((a,r)=>a+r.valor,0);if(extra)h+=`<div class="grp"><div class="gh">Segunda a sábado</div><div class="it"><span></span><span><span class="t">Corridas na 99</span><span class="n">${String(cfg.horas).replace('.',',')} h por dia × ${brl(cfg.hora)} = ${brl(r2(cfg.horas*cfg.hora))} por dia. Mude no Resumo ou em Cenários.</span></span><span class="v num">${brl(extra)}</span><span></span></div></div>`}
   const tot=mo.filter(o=>o.tipo===tipo).reduce((a,o)=>a+o.valor,0)+extra;const tb=(mb||[]).reduce((a,o)=>a+o.valor,0);
@@ -687,6 +698,7 @@ document.body.addEventListener('click',e=>{
   const p=e.target.closest('[data-pay]');if(p)setDone(p.dataset.pay,true);
   const g=e.target.closest('[data-go]');if(g){setTab(g.dataset.go);window.scrollTo({top:0})}
   const ed=e.target.closest('[data-edit]');if(ed){const o=findOcc(ed.dataset.edit);if(o&&o.orc)openGasto(o.orc);else openSheet(o)}
+  const ag=e.target.closest('[data-agr]');if(ag){agrup=ag.dataset.agr;try{localStorage.setItem('plano-agrup',agrup)}catch(x){}render()}
   const gr=e.target.closest('[data-ganho]');if(gr)openGanho(gr.dataset.ganho);
   const gq=e.target.closest('[data-gasto]');if(gq)openGasto(gq.dataset.gasto);
   const nw=e.target.closest('[data-new]');if(nw)openSheet(null,nw.dataset.new);
