@@ -139,7 +139,7 @@ h3{font-size:19px;margin-bottom:8px}
     <button class="btn" type="submit">Atualizar</button>
   </form>
   <h2>Dia a dia</h2>
-  <p class="muted" style="margin:-6px 0 10px">Toque num dia para ver as contas. O saldo já conta as corridas de segunda a sexta.</p>
+  <p class="muted" style="margin:-6px 0 10px">Toque num dia para ver as contas. O saldo já conta as corridas de segunda a sábado.</p>
   <div id="days"></div>
   <div class="nt">
     <h3 style="margin:0">Avisos no celular</h3>
@@ -222,7 +222,7 @@ td.neg{color:var(--coralt);font-weight:700}td.pos{color:var(--gl);font-weight:70
 
   <div class="blk">
     <h3>Horas de corrida por dia útil</h3>
-    <p class="muted" style="margin:0 0 6px">Só de segunda a sexta, sem fim de semana.</p>
+    <p class="muted" style="margin:0 0 6px">De segunda a sábado, sem domingos e feriados.</p>
     <div class="rng"><input type="range" id="sHoras" min="0" max="8" step="0.5" aria-label="Horas por dia útil"><output id="oHoras" for="sHoras">3 h</output></div>
     <div class="small"><label for="sHora">Ganho por hora (R$)</label><input id="sHora" inputmode="decimal" type="text"><span class="num" id="oMes"></span></div>
   </div>
@@ -410,7 +410,7 @@ function mk(c,oid,s,lab,ms){
 }
 function rideDays(c,from,to){
   const out=[];let d=pd(from+'-01');const end=pd(to+'-'+dim(to));const v=r2(c.horas*c.hora);if(!v)return out;
-  while(d<=end){const s=ymd(d),w=d.getDay();if(w>0&&w<6&&!HOL.includes(s)&&s>c.data)out.push({data:s,valor:v});d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}
+  while(d<=end){const s=ymd(d),w=d.getDay();if(w>0&&w<7&&!HOL.includes(s)&&s>c.data)out.push({data:s,valor:v});d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}
   return out;
 }
 const CARDS=()=>cfg.cartoes||[];
@@ -457,7 +457,7 @@ function render(){
   let res=mo.filter(o=>!jaNoSaldo(o,cfg)).reduce((a,o)=>a+(o.tipo==='e'?o.valor:-o.valor),0)+mr.reduce((a,r)=>a+r.valor,0);
   const st0=month===cfg.data.slice(0,7);if(st0)res+=cfg.saldo;$('fEndL').textContent=(res<0?'Falta no mês':'Sobra no mês')+(st0?' (já com o saldo de hoje)':'');$('fEnd').textContent=brl(Math.abs(res));$('fEnd').classList.toggle('neg',res<0);
   {const rest=mr.filter(r=>r.data>=TODAY);const all=mr.length;const per=r2(cfg.horas*cfg.hora);const hz=String(cfg.horas).replace('.',',');
-   $('rideInfo').innerHTML=!per?'Sem corridas na projeção. Ajuste as horas em Cenários.':month<TODAY.slice(0,7)?`Corridas no mês: ${all} dias úteis × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(all*per)}</b>`:`Corridas na 99: <b>${rest.length} dias úteis</b> até ${dim(month)}/${month.slice(5)} × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(rest.length*per)}</b>, já incluído na projeção`}
+   $('rideInfo').innerHTML=!per?'Sem corridas na projeção. Ajuste as horas em Cenários.':month<TODAY.slice(0,7)?`Corridas no mês: ${all} dias de corrida (seg. a sáb.) × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(all*per)}</b>`:`Corridas na 99: <b>${rest.length} dias de corrida (seg. a sáb.)</b> até ${dim(month)}/${month.slice(5)} × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(rest.length*per)}</b>, já incluído na projeção`}
   {const ml=MN[+month.slice(5)-1].toLowerCase()+'/'+month.slice(2,4);$('fAcc').textContent=eb===null||st0?'':'Acumulado de '+mshort(cfg.data.slice(0,7)).toLowerCase()+' até '+ml+': '+(eb<0?'falta '+brl0(-eb):'sobra '+brl0(eb))}
   // alerts
   const soon=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+3));const al=[];
@@ -498,7 +498,7 @@ function listHTML(mo,tipo,mr,mb){
   let h=Object.keys(g).sort().map(s=>`<div class="grp"><div class="gh">${s===TODAY?'Hoje, ':''}${WD[pd(s).getDay()]} ${s.slice(8)}/${s.slice(5,7)}</div>${g[s].map(o=>{const late=tipo==='d'&&!o.feito&&o.data<TODAY;if(o.cartao){const cd=cardBy(o.cartao);return `<div class="it buy">${o.pc?`<input type="checkbox" checked data-done="${esc(o.oid)}" aria-label="Desmarcar: ${esc(o.nome)}">`:`<span class="ctag">${esc(cd?cd.nome:'Cartão')}</span>`}<span><span class="t">${esc(o.nome)}</span><span class="n">${o.pc?'Paga':'No cartão'} no ${esc(cd?cd.nome:'cartão')}${o.pc?' em '+ddmm(o.data):''} · vai para a fatura de ${ddmm(o.fatura)}${o.lab?' · '+esc(o.lab):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span></span>'}</div>`}
   return `<div class="it ${o.feito?'done':''} ${late?'late':''}"><input type="checkbox" data-done="${esc(o.oid)}" aria-label="${tipo==='d'?'Paga':'Recebida'}: ${esc(o.nome)}"${o.feito?' checked':''}><span><span class="t">${esc(o.nome)}${o.urgente&&!o.feito?'<em>não pode atrasar</em>':''}</span><span class="n">${late?'Atrasada · ':''}${o.fat?'':esc(o.lab||(o.rec?'Todo mês':'Uma vez'))+' · '}${esc(o.cat)}${o.obs?' · '+esc(o.obs):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)||o.fat?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span class="muted">do cenário</span>'}</div>`}).join('')}</div>`).join('');
   let extra=0;
-  if(tipo==='e'&&mr){extra=mr.reduce((a,r)=>a+r.valor,0);if(extra)h+=`<div class="grp"><div class="gh">Segunda a sexta</div><div class="it"><span></span><span><span class="t">Corridas na 99</span><span class="n">${String(cfg.horas).replace('.',',')} h por dia útil × ${brl(cfg.hora)} = ${brl(r2(cfg.horas*cfg.hora))} por dia. Mude no Resumo ou em Cenários.</span></span><span class="v num">${brl(extra)}</span><span></span></div></div>`}
+  if(tipo==='e'&&mr){extra=mr.reduce((a,r)=>a+r.valor,0);if(extra)h+=`<div class="grp"><div class="gh">Segunda a sábado</div><div class="it"><span></span><span><span class="t">Corridas na 99</span><span class="n">${String(cfg.horas).replace('.',',')} h por dia × ${brl(cfg.hora)} = ${brl(r2(cfg.horas*cfg.hora))} por dia. Mude no Resumo ou em Cenários.</span></span><span class="v num">${brl(extra)}</span><span></span></div></div>`}
   const tot=mo.filter(o=>o.tipo===tipo).reduce((a,o)=>a+o.valor,0)+extra;const tb=(mb||[]).reduce((a,o)=>a+o.valor,0);
   return (h||'<div class="empty">Nada neste mês. Toque em “+ Nova” para adicionar.</div>')+`<div class="tot"><span>${tipo==='d'?'Sai do dinheiro no mês':'Total do mês'}</span><span class="num">${brl(tot)}</span></div>`+(tb?`<div class="tot" style="border-top:0;margin-top:0;padding-top:0;font-weight:500;color:var(--soft)"><span>Compras no cartão (vão para as faturas)</span><span class="num">${brl(tb)}</span></div>`:'');
 }
@@ -539,7 +539,7 @@ function hoursNeeded(){for(let h=0;h<=12;h+=.5){const s=summary(buildScen(S,h));
 function scen(){
   $('sHoras').value=cfg.horas;$('oHoras').textContent=String(cfg.horas).replace('.',',')+' h';
   if(document.activeElement!==$('sHora'))$('sHora').value=String(cfg.hora).replace('.',',');
-  $('oMes').textContent='≈ '+brl0(cfg.horas*cfg.hora*21)+' por mês';
+  $('oMes').textContent='≈ '+brl0(cfg.horas*cfg.hora*25)+' por mês';
   document.querySelectorAll('[name=su]').forEach(r=>r.checked=r.value===S.su);
   const mv=S.man??String(contas.find(c=>c.id==='manut')?.valor??'');document.querySelectorAll('[name=man]').forEach(r=>r.checked=r.value===mv);
   document.querySelectorAll('#oAss input').forEach(r=>r.checked=S.ass.includes(r.value));
@@ -550,7 +550,7 @@ function scen(){
   $('rCost').textContent=brl0(b.fee);
   const hn=hoursNeeded();const v=[];
   if(s.mnv<0){v.push(`<p>Com essas escolhas, pagando tudo em dia, o dinheiro não dá a partir de <b>${Object.keys(b.P).sort().find(k=>k>=b.c2.data&&b.P[k]<0).split('-').reverse().slice(0,2).join('/')}</b>. A falta vai somando e chega a <b class="num">${brl0(-s.mnv)}</b> em ${MN[+s.mn.slice(5,7)-1].toLowerCase()}.</p>`);
-    v.push(hn!==null?`<p>Para fechar <b>todos os meses</b> no azul só com corridas, seriam <b>${String(hn).replace('.',',')} h por dia útil</b>${hn>cfg.horas?` (${String(r2(hn-cfg.horas)).replace('.',',')} h a mais que agora)`:''}.</p>`:`<p>Nem com 12 horas por dia útil de corrida todos os meses fecham no azul. Precisa mudar outra escolha ou combinar prazos.</p>`)}
+    v.push(hn!==null?`<p>Para fechar <b>todos os meses</b> no azul só com corridas, seriam <b>${String(hn).replace('.',',')} h por dia</b>${hn>cfg.horas?` (${String(r2(hn-cfg.horas)).replace('.',',')} h a mais que agora)`:''}.</p>`:`<p>Nem com 12 horas por dia útil de corrida todos os meses fecham no azul. Precisa mudar outra escolha ou combinar prazos.</p>`)}
   else v.push(`<p>Com essas escolhas, o dinheiro fecha em todos os dias até dezembro de 2027.</p>`);
   if(S.su==='sempre')v.push('<p>Renovando a SumUp todo mês, você paga R$ 150 por mês só de juros e continua devendo os R$ 600.</p>');
   if(Object.values(S.adiar).some(Boolean))v.push(`<p>Adiar custa cerca de <b class="num">${brl0(b.fee-(S.su==='ultima'?150:S.su==='sempre'?1950:0))}</b> em juros e empurra o valor para janeiro.</p>`);
