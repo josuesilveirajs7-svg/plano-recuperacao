@@ -561,8 +561,7 @@ function orcInfo(c,ym,ms){const oid=c.id+'@'+ym,m=ms[oid]||{};const tot=m.valor?
 function orcOccs(c,ym,ms){
   const I=orcInfo(c,ym,ms);if(I.m.skip)return[];const out=[];
   for(const g of I.gs){if(g.pm==='ticket')continue;out.push({oid:I.oid+'#'+g.id,cid:c.id,tipo:'d',nome:c.nome+' · gasto',valor:g.v,data:g.data,cat:c.cat,obs:'',urgente:false,feito:true,lab:'Gasto lançado',rec:false,cartao:g.pm||null,pc:false,pagoEm:g.em,orc:I.oid})}
-  if(I.need>0){const a=ym+'-01'>TODAY?ym+'-01':TODAY;const end=ym+'-'+dim(ym);if(a<=end){const ds=[];let d=pd(a);while(ymd(d)<=end){if(d.getDay()===6)ds.push(ymd(d));d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}if(!ds.length)ds.push(end);
-    const per=Math.floor(I.need/ds.length*100)/100;ds.forEach((s,i)=>out.push({oid:I.oid+'~'+s,cid:c.id,tipo:'d',nome:c.nome+' (previsto)',valor:i===ds.length-1?r2(I.need-per*(ds.length-1)):per,data:s,cat:c.cat,obs:`Falta gastar ${brl(I.falta)} de ${brl(I.tot)} no mês${I.tkLeft?`, ${brl(I.tkLeft)} no ticket`:''}`,urgente:false,feito:false,lab:'Previsão da semana',rec:false,cartao:null,pc:false,pagoEm:null,orc:I.oid}))}}
+  if(I.need>0){const a=ym+'-01'>TODAY?ym+'-01':TODAY;if(a<=ym+'-'+dim(ym))out.push({oid:I.oid+'~mes',cid:c.id,tipo:'d',nome:c.nome+' · falta gastar no mês',valor:I.need,data:a,cat:c.cat,obs:`Já gasto ${brl(I.gasto)} de ${brl(I.tot)}${I.tkLeft?`. ${brl(I.tkLeft)} ainda no ticket`:''}`,urgente:false,feito:false,lab:'Sem data, vai gastando aos poucos',rec:false,cartao:null,pc:false,pagoEm:null,orc:I.oid,semData:true})}
   return out}
 function mk(c,oid,s,lab,ms){
   const m=ms[oid]||{};if(m.skip)return null;
@@ -628,7 +627,7 @@ function render(){
   {const ml=MN[+month.slice(5)-1].toLowerCase()+'/'+month.slice(2,4);$('fAcc').textContent=eb===null||st0?'':'Acumulado de '+mshort(cfg.data.slice(0,7)).toLowerCase()+' até '+ml+': '+(eb<0?'falta '+brl0(-eb):'sobra '+brl0(eb))}
   // alerts
   const soon=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+3));const al=[];
-  L.filter(o=>o.tipo==='d'&&!o.feito&&o.data<=soon).forEach(o=>{
+  L.filter(o=>o.tipo==='d'&&!o.feito&&!o.semData&&o.data<=soon).forEach(o=>{
     const late=o.data<TODAY,td=o.data===TODAY,n=Math.round((pd(TODAY)-pd(o.data))/864e5);
     const k=late?`Atrasada há ${n} dia${n>1?'s':''}`:td?'Vence hoje':`Vence ${WD[pd(o.data).getDay()]} ${o.data.slice(8)}/${o.data.slice(5,7)}`;
     al.push(`<div class="al ${late?'late':td?'today':''}"><span class="t"><span class="k">${k}</span>${esc(o.nome)} · <span class="num">${brl(o.valor)}</span><small>${o.urgente?'Não pode atrasar. ':''}${esc(o.lab?o.lab+'. ':'')}${esc(o.obs)}</small></span><button class="pay" type="button" data-pay="${esc(o.oid)}">Paguei</button></div>`)});
@@ -640,7 +639,7 @@ function render(){
     al.push(`<div class="al late"><span class="t"><span class="k">O dinheiro não dá</span>${txt}<small>Dá para cobrir rodando um pouco mais nesses dias, guardando antes ou mudando a data de alguma conta. Veja em Cenários.</small></span><button class="pay" type="button" data-go="cen">Cenários</button></div>`)}
   CARDS().forEach(cd=>cardState(cd,L).over.forEach(f=>al.push(`<div class="al late"><span class="t"><span class="k">Passa do limite</span>A fatura do ${esc(cd.nome)} de ${ddmm(f.data)} fica em <span class="num">${brl(f.valor)}</span>, acima do limite de <span class="num">${brl(cd.limite)}</span>.<small>O cartão pode recusar as compras do fim do ciclo.</small></span><span></span></div>`)));
   $('alerts').innerHTML=al.join('')||'<div class="ok">Nada vencido nem vencendo nos próximos 3 dias, e o saldo previsto fecha.</div>';
-  const nAl=L.filter(o=>o.tipo==='d'&&!o.feito&&o.data<=TODAY).length;$('badge').hidden=!nAl;$('badge').textContent=nAl;
+  const nAl=L.filter(o=>o.tipo==='d'&&!o.feito&&!o.semData&&o.data<=TODAY).length;$('badge').hidden=!nAl;$('badge').textContent=nAl;
   // days
   let h='';const rs={},rr={};for(const r of mr){rs[r.data]=(rs[r.data]||0)+r.valor;if(r.real)rr[r.data]=(rr[r.data]||0)+r.valor}
   const eff=o=>jaNoSaldo(o,cfg)?null:(o.data<cfg.data?cfg.data:o.data);
@@ -671,13 +670,13 @@ function render(){
 }
 function listHTML(mo,tipo,mr,mb){
   const show=tipo==='e'||$('showPaid').checked;const its=mo.filter(o=>o.tipo===tipo&&(show||!o.feito)).concat(mb||[]);
-  const byCat=tipo==='d'&&agrup==='cat',key=o=>byCat?(o.fat?'Faturas dos cartões':o.cat||'Outro'):o.data;
+  const byCat=tipo==='d'&&agrup==='cat',key=o=>byCat?(o.fat?'Faturas dos cartões':o.cat||'Outro'):o.semData?'0000':o.data;
   const g={};its.forEach(o=>(g[key(o)]=g[key(o)]||[]).push(o));
   const sub=k=>r2(g[k].reduce((a,o)=>a+o.valor,0));
   const keys=byCat?Object.keys(g).sort((a,b)=>(a==='Faturas dos cartões')-(b==='Faturas dos cartões')||sub(b)-sub(a)):Object.keys(g).sort();
   if(byCat)keys.forEach(k=>g[k].sort((a,b)=>a.data.localeCompare(b.data)));
-  const dt=o=>byCat?`<b>${o.data===TODAY?'Hoje':ddmm(o.data)}</b> · `:'';
-  let h=keys.map(s=>`${byCat?`<details class="grp cgrp" data-cat="${esc(s)}"${openCats.has(s)?' open':''}><summary class="gh"><span>${esc(s)} <small class="muted">· ${g[s].length}</small></span><span class="num">${brl(sub(s))}</span></summary>`:`<div class="grp"><div class="gh">${s===TODAY?'Hoje, ':''}${WD[pd(s).getDay()]} ${s.slice(8)}/${s.slice(5,7)}</div>`}${g[s].map(o=>{const late=tipo==='d'&&!o.feito&&o.data<TODAY;if(o.cartao){const cd=cardBy(o.cartao);return `<div class="it buy">${o.pc?`<input type="checkbox" checked data-done="${esc(o.oid)}" aria-label="Desmarcar: ${esc(o.nome)}">`:`<span class="ctag">${esc(cd?cd.nome:'Cartão')}</span>`}<span><span class="t">${esc(o.nome)}</span><span class="n">${dt(o)}${o.pc?'Paga':'No cartão'} no ${esc(cd?cd.nome:'cartão')}${o.pc?' em '+ddmm(o.data):''} · vai para a fatura de ${ddmm(o.fatura)}${o.lab?' · '+esc(o.lab):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span></span>'}</div>`}
+  const dt=o=>byCat?`<b>${o.semData?'No mês':o.data===TODAY?'Hoje':ddmm(o.data)}</b> · `:'';
+  let h=keys.map(s=>`${byCat?`<details class="grp cgrp" data-cat="${esc(s)}"${openCats.has(s)?' open':''}><summary class="gh"><span>${esc(s)} <small class="muted">· ${g[s].length}</small></span><span class="num">${brl(sub(s))}</span></summary>`:`<div class="grp"><div class="gh">${s==='0000'?'Sem data':`${s===TODAY?'Hoje, ':''}${WD[pd(s).getDay()]} ${s.slice(8)}/${s.slice(5,7)}`}</div>`}${g[s].map(o=>{const late=tipo==='d'&&!o.feito&&o.data<TODAY;if(o.cartao){const cd=cardBy(o.cartao);return `<div class="it buy">${o.pc?`<input type="checkbox" checked data-done="${esc(o.oid)}" aria-label="Desmarcar: ${esc(o.nome)}">`:`<span class="ctag">${esc(cd?cd.nome:'Cartão')}</span>`}<span><span class="t">${esc(o.nome)}</span><span class="n">${dt(o)}${o.pc?'Paga':'No cartão'} no ${esc(cd?cd.nome:'cartão')}${o.pc?' em '+ddmm(o.data):''} · vai para a fatura de ${ddmm(o.fatura)}${o.lab?' · '+esc(o.lab):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span></span>'}</div>`}
   return `<div class="it ${o.feito?'done':''} ${late?'late':''}"><input type="checkbox" data-done="${esc(o.oid)}" aria-label="${tipo==='d'?'Paga':'Recebida'}: ${esc(o.nome)}"${o.feito?' checked':''}><span><span class="t">${esc(o.nome)}${o.urgente&&!o.feito?'<em>não pode atrasar</em>':''}</span><span class="n">${dt(o)}${late?'Atrasada · ':''}${o.fat?'':esc(o.lab||(o.rec?'Todo mês':'Uma vez'))+' · '}${byCat?'':esc(o.cat)}${o.obs?(byCat?'':' · ')+esc(o.obs):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)||o.fat?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span class="muted">do cenário</span>'}</div>`}).join('')}${byCat?'</details>':'</div>'}`).join('');
   let extra=0;
   if(tipo==='e'&&mr){extra=mr.reduce((a,r)=>a+r.valor,0);if(extra)h+=`<div class="grp"><div class="gh">Segunda a sábado</div><div class="it"><span></span><span><span class="t">Corridas na 99</span><span class="n">${String(cfg.horas).replace('.',',')} h por dia × ${brl(cfg.hora)} = ${brl(r2(cfg.horas*cfg.hora))} por dia. Mude no Resumo ou em Cenários.</span></span><span class="v num">${brl(extra)}</span><span></span></div></div>`}
