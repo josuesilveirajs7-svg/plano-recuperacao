@@ -284,6 +284,14 @@ td.neg{color:var(--coralt);font-weight:700}td.pos{color:var(--gl);font-weight:70
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:6px}
 .err{color:var(--coralt);font-size:14px;margin:0}
 </style>
+<div class="sheet" id="psheet" hidden>
+  <form id="pform" novalidate>
+    <h2 style="margin:0">Como você pagou?</h2>
+    <p class="muted" id="pInfo" style="margin:-4px 0 4px"></p>
+    <div id="pOpts" style="display:grid;gap:8px"></div>
+    <button class="btn ghost" type="button" id="pCancel">Cancelar</button>
+  </form>
+</div>
 <div class="sheet" id="sheet" hidden>
   <form id="form" novalidate>
     <h2 id="fTitle" style="margin:0">Editar</h2>
@@ -397,7 +405,7 @@ function occs(cs,ms,from,to){
 }
 function mk(c,oid,s,lab,ms){
   const m=ms[oid]||{};if(m.skip)return null;
-  return{oid,cid:c.id,tipo:c.tipo,nome:m.nome??c.nome,valor:m.valor??c.valor,data:m.data??s,cat:c.cat,obs:c.obs||'',urgente:!!c.urgente,feito:!!m.feito,lab:lab||'',rec:!(c.parcelas===1&&c.freq!=='semanal'),cartao:(m.cartao!==undefined?m.cartao:c.cartao)||null};
+  return{oid,cid:c.id,tipo:c.tipo,nome:m.nome??c.nome,valor:m.valor??c.valor,data:m.data??s,cat:c.cat,obs:c.obs||'',urgente:!!c.urgente,feito:!!m.feito,lab:lab||'',rec:!(c.parcelas===1&&c.freq!=='semanal'),cartao:(m.cartao!==undefined?m.cartao:c.cartao)||null,pc:!!m.pagoCartao};
 }
 function rideDays(c,from,to){
   const out=[];let d=pd(from+'-01');const end=pd(to+'-'+dim(to));const v=r2(c.horas*c.hora);if(!v)return out;
@@ -484,7 +492,7 @@ function render(){
 function listHTML(mo,tipo,mr,mb){
   const show=tipo==='e'||$('showPaid').checked;const its=mo.filter(o=>o.tipo===tipo&&(show||!o.feito)).concat(mb||[]);
   const g={};its.forEach(o=>(g[o.data]=g[o.data]||[]).push(o));
-  let h=Object.keys(g).sort().map(s=>`<div class="grp"><div class="gh">${s===TODAY?'Hoje, ':''}${WD[pd(s).getDay()]} ${s.slice(8)}/${s.slice(5,7)}</div>${g[s].map(o=>{const late=tipo==='d'&&!o.feito&&o.data<TODAY;if(o.cartao){const cd=cardBy(o.cartao);return `<div class="it buy"><span class="ctag">${esc(cd?cd.nome:'Cartão')}</span><span><span class="t">${esc(o.nome)}</span><span class="n">No cartão ${esc(cd?cd.nome:'')} · vai para a fatura de ${ddmm(o.fatura)}${o.lab?' · '+esc(o.lab):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span></span>'}</div>`}
+  let h=Object.keys(g).sort().map(s=>`<div class="grp"><div class="gh">${s===TODAY?'Hoje, ':''}${WD[pd(s).getDay()]} ${s.slice(8)}/${s.slice(5,7)}</div>${g[s].map(o=>{const late=tipo==='d'&&!o.feito&&o.data<TODAY;if(o.cartao){const cd=cardBy(o.cartao);return `<div class="it buy">${o.pc?`<input type="checkbox" checked data-done="${esc(o.oid)}" aria-label="Desmarcar: ${esc(o.nome)}">`:`<span class="ctag">${esc(cd?cd.nome:'Cartão')}</span>`}<span><span class="t">${esc(o.nome)}</span><span class="n">${o.pc?'Paga':'No cartão'} no ${esc(cd?cd.nome:'cartão')}${o.pc?' em '+ddmm(o.data):''} · vai para a fatura de ${ddmm(o.fatura)}${o.lab?' · '+esc(o.lab):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span></span>'}</div>`}
   return `<div class="it ${o.feito?'done':''} ${late?'late':''}"><input type="checkbox" data-done="${esc(o.oid)}" aria-label="${tipo==='d'?'Paga':'Recebida'}: ${esc(o.nome)}"${o.feito?' checked':''}><span><span class="t">${esc(o.nome)}${o.urgente&&!o.feito?'<em>não pode atrasar</em>':''}</span><span class="n">${late?'Atrasada · ':''}${o.fat?'':esc(o.lab||(o.rec?'Todo mês':'Uma vez'))+' · '}${esc(o.cat)}${o.obs?' · '+esc(o.obs):''}</span></span><span class="v num">${brl(o.valor)}</span>${contas.some(c=>c.id===o.cid)||o.fat?`<button class="ed" type="button" data-edit="${esc(o.oid)}">Editar</button>`:'<span class="muted">do cenário</span>'}</div>`}).join('')}</div>`).join('');
   let extra=0;
   if(tipo==='e'&&mr){extra=mr.reduce((a,r)=>a+r.valor,0);if(extra)h+=`<div class="grp"><div class="gh">Segunda a sexta</div><div class="it"><span></span><span><span class="t">Corridas na 99</span><span class="n">${String(cfg.horas).replace('.',',')} h por dia útil × ${brl(cfg.hora)} = ${brl(r2(cfg.horas*cfg.hora))} por dia. Mude no Resumo ou em Cenários.</span></span><span class="v num">${brl(extra)}</span><span></span></div></div>`}
@@ -576,7 +584,25 @@ document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.cl
 $('prev').addEventListener('click',()=>{month=addM(month,-1);render()});
 $('next').addEventListener('click',()=>{month=addM(month,1);render()});
 const findOcc=oid=>{const b=buildScen(S);return b.L.find(o=>o.oid===oid)||b.buys.find(o=>o.oid===oid)};
-function setDone(oid,v){marcas[oid]={...(marcas[oid]||{}),feito:v};if(!v&&Object.keys(marcas[oid]).length===1)delete marcas[oid];putMarca(oid);render()}
+function setDone(oid,v){
+  const o=findOcc(oid);
+  if(v&&o&&o.tipo==='d'&&!o.fat){askPay(o);return}
+  const m={...(marcas[oid]||{}),feito:v};
+  if(!v&&m.pagoCartao){delete m.cartao;delete m.data;delete m.pagoCartao}
+  marcas[oid]=m;if(!v&&Object.keys(m).length===1)delete marcas[oid];putMarca(oid);render()}
+let payO=null;
+function askPay(o){
+  payO=o;$('pInfo').textContent=o.nome+' · '+brl(o.valor);
+  const L=buildScen(S).L;
+  $('pOpts').innerHTML=`<button class="btn" type="button" data-pm="">Dinheiro da conta (Pix, débito, dinheiro)</button>`+CARDS().map(cd=>{const st=cardState(cd,L);const ok=st.livre>=o.valor-0.005;return `<button class="btn ghost" type="button" data-pm="${esc(cd.id)}">Cartão ${esc(cd.nome)} <span class="muted">· livre ${brl(st.livre)}${ok?'':' (não cabe)'}</span></button>`}).join('');
+  $('psheet').hidden=false;
+}
+const closePay=()=>{$('psheet').hidden=true;payO=null;render()};
+$('pCancel').addEventListener('click',closePay);
+$('psheet').addEventListener('click',e=>{if(e.target.id==='psheet')return closePay();const b=e.target.closest('[data-pm]');if(!b||!payO)return;
+  const oid=payO.oid,m={...(marcas[oid]||{}),feito:true};
+  if(b.dataset.pm){m.cartao=b.dataset.pm;m.pagoCartao=true;m.data=payO.data<TODAY?TODAY:(payO.data>TODAY?TODAY:payO.data)}else{m.cartao=null;delete m.pagoCartao}
+  marcas[oid]=m;putMarca(oid);$('psheet').hidden=true;payO=null;render()});
 document.body.addEventListener('change',e=>{const id=e.target.dataset?.done;if(id)setDone(id,e.target.checked);if(e.target.id==='showPaid')render()});
 document.body.addEventListener('click',e=>{
   const p=e.target.closest('[data-pay]');if(p)setDone(p.dataset.pay,true);
