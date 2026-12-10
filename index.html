@@ -288,6 +288,7 @@ td.neg{color:var(--coralt);font-weight:700}td.pos{color:var(--gl);font-weight:70
   <form id="pform" novalidate>
     <h2 style="margin:0">Como você pagou?</h2>
     <p class="muted" id="pInfo" style="margin:-4px 0 4px"></p>
+    <label for="pDate" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Pago em<input type="date" id="pDate" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
     <div id="pOpts" style="display:grid;gap:8px"></div>
     <button class="btn ghost" type="button" id="pCancel">Cancelar</button>
   </form>
@@ -409,7 +410,7 @@ function mk(c,oid,s,lab,ms){
 }
 function rideDays(c,from,to){
   const out=[];let d=pd(from+'-01');const end=pd(to+'-'+dim(to));const v=r2(c.horas*c.hora);if(!v)return out;
-  while(d<=end){const s=ymd(d),w=d.getDay();if(w>0&&w<6&&!HOL.includes(s)&&s>=c.data)out.push({data:s,valor:v});d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}
+  while(d<=end){const s=ymd(d),w=d.getDay();if(w>0&&w<6&&!HOL.includes(s)&&s>c.data)out.push({data:s,valor:v});d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}
   return out;
 }
 const CARDS=()=>cfg.cartoes||[];
@@ -472,12 +473,13 @@ function render(){
   const nAl=L.filter(o=>o.tipo==='d'&&!o.feito&&o.data<=TODAY).length;$('badge').hidden=!nAl;$('badge').textContent=nAl;
   // days
   let h='';const rs=Object.fromEntries(mr.map(r=>[r.data,r.valor]));
+  const eff=o=>o.data<cfg.data?(o.feito?null:cfg.data):o.data;
   for(let d=1;d<=dim(month);d++){
-    const s=month+'-'+String(d).padStart(2,'0');const its=mo.filter(o=>o.data===s);const rv=rs[s]||0;if(!its.length&&!rv)continue;
+    const s=month+'-'+String(d).padStart(2,'0');if(s<cfg.data)continue;const its=L.filter(o=>eff(o)===s);const rv=rs[s]||0;if(!its.length&&!rv&&s!==cfg.data)continue;
     const ein=its.filter(o=>o.tipo==='e').reduce((a,o)=>a+o.valor,0)+rv,eout=its.filter(o=>o.tipo==='d').reduce((a,o)=>a+o.valor,0);
     const b=s>=cfg.data?balAt(P,s,cfg):null;
-    const lines=(rv?`<div class="dl e"><span>Corridas (${String(cfg.horas).replace('.',',')} h)</span><span class="num">+${brl(rv)}</span></div>`:'')+its.map(o=>`<div class="dl ${o.tipo==='e'?'e':''} ${o.feito?'done':''}"><span>${esc(o.nome)}</span><span class="num">${o.tipo==='e'?'+':'−'}${brl(o.valor)}</span></div>`).join('');
-    h+=`<details class="dy ${s===TODAY?'is-today':''}"${s===TODAY?' open':''}><summary><span class="dn">${d}<small>${s===TODAY?'hoje':WD[pd(s).getDay()]}</small></span><span class="mv">${ein?`<span class="in num">+${brl(ein)}</span>`:''}${eout?`<span class="out num">−${brl(eout)}</span>`:''}</span><span class="bal num ${b!==null&&b<0?'neg':''}">${b===null?'':b<0?'falta '+brl(-b):brl(b)}<small>${b===null?'antes do saldo':b<0?'somando até aqui':'na conta'}</small></span></summary><div class="dbody">${lines}</div></details>`;
+    const lines=(s===cfg.data?`<div class="dl"><span>Na conta no começo do dia</span><span class="num">${brl(cfg.saldo)}</span></div>`:'')+(rv?`<div class="dl e"><span>Corridas (${String(cfg.horas).replace('.',',')} h)</span><span class="num">+${brl(rv)}</span></div>`:'')+its.map(o=>`<div class="dl ${o.tipo==='e'?'e':''} ${o.feito?'done':''}"><span>${esc(o.nome)}${o.data<s?' <b style="color:var(--coralt)">(atrasada)</b>':''}</span><span class="num">${o.tipo==='e'?'+':'−'}${brl(o.valor)}</span></div>`).join('');
+    h+=`<details class="dy ${s===TODAY?'is-today':''}"${s===TODAY?' open':''}><summary><span class="dn">${d}<small>${s===TODAY?'hoje':WD[pd(s).getDay()]}</small></span><span class="mv">${ein?`<span class="in num">+${brl(ein)}</span>`:''}${eout?`<span class="out num">−${brl(eout)}</span>`:''}</span><span class="bal num ${b!==null&&b<0?'neg':''}">${b===null?'':b<0?'falta '+brl(-b):brl(b)}<small>${s===cfg.data?(b<0?'falta no dia':'na conta no fim do dia'):b<0?'somando até aqui':'na conta'}</small></span></summary><div class="dbody">${lines}</div></details>`;
   }
   $('days').innerHTML=h||'<div class="empty">Nenhuma conta neste mês.</div>';
   const mb=B.buys.filter(o=>o.data.startsWith(month));
@@ -588,11 +590,11 @@ function setDone(oid,v){
   const o=findOcc(oid);
   if(v&&o&&o.tipo==='d'&&!o.fat){askPay(o);return}
   const m={...(marcas[oid]||{}),feito:v};
-  if(!v&&m.pagoCartao){delete m.cartao;delete m.data;delete m.pagoCartao}
+  if(!v){if(m.pagoCartao||m.cartao===null){delete m.cartao;delete m.pagoCartao}if('dataOrig' in m){if(m.dataOrig)m.data=m.dataOrig;else delete m.data;delete m.dataOrig}}
   marcas[oid]=m;if(!v&&Object.keys(m).length===1)delete marcas[oid];putMarca(oid);render()}
 let payO=null;
 function askPay(o){
-  payO=o;$('pInfo').textContent=o.nome+' · '+brl(o.valor);
+  payO=o;$('pInfo').textContent=o.nome+' · '+brl(o.valor)+' · vence '+ddmm(o.data);$('pDate').value=TODAY;
   const L=buildScen(S).L;
   $('pOpts').innerHTML=`<button class="btn" type="button" data-pm="">Dinheiro da conta (Pix, débito, dinheiro)</button>`+CARDS().map(cd=>{const st=cardState(cd,L);const ok=st.livre>=o.valor-0.005;return `<button class="btn ghost" type="button" data-pm="${esc(cd.id)}">Cartão ${esc(cd.nome)} <span class="muted">· livre ${brl(st.livre)}${ok?'':' (não cabe)'}</span></button>`}).join('');
   $('psheet').hidden=false;
@@ -601,7 +603,8 @@ const closePay=()=>{$('psheet').hidden=true;payO=null;render()};
 $('pCancel').addEventListener('click',closePay);
 $('psheet').addEventListener('click',e=>{if(e.target.id==='psheet')return closePay();const b=e.target.closest('[data-pm]');if(!b||!payO)return;
   const oid=payO.oid,m={...(marcas[oid]||{}),feito:true};
-  if(b.dataset.pm){m.cartao=b.dataset.pm;m.pagoCartao=true;m.data=payO.data<TODAY?TODAY:(payO.data>TODAY?TODAY:payO.data)}else{m.cartao=null;delete m.pagoCartao}
+  const pdv=$('pDate').value||TODAY;if(!('dataOrig' in m))m.dataOrig=m.data??null;m.data=pdv;
+  if(b.dataset.pm){m.cartao=b.dataset.pm;m.pagoCartao=true}else{m.cartao=null;delete m.pagoCartao}
   marcas[oid]=m;putMarca(oid);$('psheet').hidden=true;payO=null;render()});
 document.body.addEventListener('change',e=>{const id=e.target.dataset?.done;if(id)setDone(id,e.target.checked);if(e.target.id==='showPaid')render()});
 document.body.addEventListener('click',e=>{
