@@ -500,10 +500,15 @@ const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify({contas,marcas,c
 const warn=t=>{$('mode').textContent=t};
 const fail=()=>warn('Não salvou: confira a internet e tente de novo');
 const now_=()=>new Date().toISOString();
-async function putConta(c){saveLocal();const{id,...d}=c;const{error}=await sb.from('contas').upsert({id,data:d,updated_at:now_()});if(error)fail()}
-async function delConta(id){saveLocal();const{error}=await sb.from('contas').delete().eq('id',id);if(error)fail()}
-async function putMarca(oid){saveLocal();const r=marcas[oid]?await sb.from('marcas').upsert({id:oid,data:marcas[oid],updated_at:now_()}):await sb.from('marcas').delete().eq('id',oid);if(r.error)fail()}
-async function putCfg(){saveLocal();const{error}=await sb.from('config').upsert({id:'geral',data:cfg,updated_at:now_()});if(error)fail()}
+/* writes are applied on screen first; echoes and reloads never undo a newer local change */
+const PEND={};let nPend=0;
+const mark=k=>{const t=now_();PEND[k]=t;nPend++;warn('Salvando…');return t};
+const done=(k,t,ok)=>{nPend=Math.max(0,nPend-1);setTimeout(()=>{if(PEND[k]===t)delete PEND[k]},4000);if(!ok)fail();else if(!nPend)warn('Sincronizado')};
+const skipEcho=(k,ts)=>{const t=PEND[k];if(!t)return false;if(ts&&Date.parse(ts)>=Date.parse(t)){delete PEND[k];return false}return true};
+async function putConta(c){saveLocal();const{id,...d}=c;const t=mark('c:'+id);const{error}=await sb.from('contas').upsert({id,data:d,updated_at:t});done('c:'+id,t,!error)}
+async function delConta(id){saveLocal();const t=mark('c:'+id);const{error}=await sb.from('contas').delete().eq('id',id);done('c:'+id,t,!error)}
+async function putMarca(oid){saveLocal();const t=mark('m:'+oid);const r=marcas[oid]?await sb.from('marcas').upsert({id:oid,data:marcas[oid],updated_at:t}):await sb.from('marcas').delete().eq('id',oid);done('m:'+oid,t,!r.error)}
+async function putCfg(){saveLocal();const t=mark('g');const{error}=await sb.from('config').upsert({id:'geral',data:cfg,updated_at:t});done('g',t,!error)}
 
 /* ---------- engine ---------- */
 function occs(cs,ms,from,to){
@@ -911,23 +916,25 @@ $('form').addEventListener('submit',e=>{
 /* ---------- boot ---------- */
 try{const s=JSON.parse(localStorage.getItem(LK)||'null');if(s&&Array.isArray(s.contas)){contas=s.contas;marcas=s.marcas||{};cfg={...cfg,...(s.cfg||{})};loadS(cfg.cen)}}catch(e){}
 render();
-let rt=null,rtimer=null,logged=false;const soon=()=>{clearTimeout(rtimer);rtimer=setTimeout(()=>{saveLocal();render()},150)};
+let rt=null,rtimer=null,logged=false;const soon=()=>{clearTimeout(rtimer);rtimer=setTimeout(()=>{saveLocal();render()},30)};
 async function loadAll(){
   if(!logged)return;
   warn('Sincronizando…');
   const[a,b,c]=await Promise.all([sb.from('contas').select('id,data'),sb.from('marcas').select('id,data'),sb.from('config').select('id,data')]);
   if(a.error||b.error||c.error){warn(navigator.onLine?'Não deu para carregar. Tente de novo.':'Sem internet: mostrando a última cópia');return}
   if(!a.data.length&&!c.data.length){warn('Este e-mail não tem acesso aos dados');return}
-  contas=a.data.map(r=>({id:r.id,...r.data}));marcas=Object.fromEntries(b.data.map(r=>[r.id,r.data]));
-  const g=c.data.find(r=>r.id==='geral');if(g){cfg={...SEED.cfg,...g.data};loadS(cfg.cen)}
-  saveLocal();render();warn('Sincronizado');
+  const keepC=Object.fromEntries(contas.filter(x=>PEND['c:'+x.id]).map(x=>[x.id,x])),keepM=Object.fromEntries(Object.keys(PEND).filter(k=>k.startsWith('m:')).map(k=>[k.slice(2),marcas[k.slice(2)]]));
+  contas=a.data.map(r=>({id:r.id,...r.data})).filter(x=>!PEND['c:'+x.id]||keepC[x.id]).map(x=>keepC[x.id]||x);for(const id in keepC)if(!contas.some(x=>x.id===id))contas.push(keepC[id]);
+  marcas=Object.fromEntries(b.data.map(r=>[r.id,r.data]));for(const k in keepM){if(keepM[k])marcas[k]=keepM[k];else delete marcas[k]}
+  const g=c.data.find(r=>r.id==='geral');if(g&&!PEND.g){cfg={...SEED.cfg,...g.data};loadS(cfg.cen)}
+  saveLocal();render();if(!nPend)warn('Sincronizado');
 }
 function listen(){
   if(rt)sb.removeChannel(rt);
   rt=sb.channel('tudo')
-   .on('postgres_changes',{event:'*',schema:'public',table:'contas'},p=>{if(p.eventType==='DELETE')contas=contas.filter(c=>c.id!==p.old.id);else{const n={id:p.new.id,...p.new.data};const i=contas.findIndex(c=>c.id===n.id);if(i<0)contas.push(n);else contas[i]=n}soon()})
-   .on('postgres_changes',{event:'*',schema:'public',table:'marcas'},p=>{if(p.eventType==='DELETE')delete marcas[p.old.id];else marcas[p.new.id]=p.new.data;soon()})
-   .on('postgres_changes',{event:'*',schema:'public',table:'config'},p=>{if(p.new&&p.new.id==='geral'){cfg={...SEED.cfg,...p.new.data};loadS(cfg.cen);soon()}})
+   .on('postgres_changes',{event:'*',schema:'public',table:'contas'},p=>{const k='c:'+((p.new&&p.new.id)||(p.old&&p.old.id));if(skipEcho(k,p.new&&p.new.updated_at))return;if(p.eventType==='DELETE')contas=contas.filter(c=>c.id!==p.old.id);else{const n={id:p.new.id,...p.new.data};const i=contas.findIndex(c=>c.id===n.id);if(i<0)contas.push(n);else contas[i]=n}soon()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'marcas'},p=>{const k='m:'+((p.new&&p.new.id)||(p.old&&p.old.id));if(skipEcho(k,p.new&&p.new.updated_at))return;if(p.eventType==='DELETE')delete marcas[p.old.id];else marcas[p.new.id]=p.new.data;soon()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'config'},p=>{if(skipEcho('g',p.new&&p.new.updated_at))return;if(p.new&&p.new.id==='geral'){cfg={...SEED.cfg,...p.new.data};loadS(cfg.cen);soon()}})
    .subscribe();
 }
 let signup=false;
