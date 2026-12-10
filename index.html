@@ -559,18 +559,21 @@ function metaDia(L,rd,P){
   let mn=0,ate=null;for(const s of Object.keys(P).sort()){if(s<TODAY||s>end)continue;if(P[s]<mn){mn=P[s];ate=s}}
   let n=0;for(let d=pd(TODAY);ymd(d)<=(ate||end);d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))if(isRide(ymd(d)))n++;
   const D=r2(-mn);return{alvo:Math.ceil((per+(D>0&&n?D/n:0))/5)*5,feito,D,ate}}
-function ticketOf(ym){const t=cfg.ticket;return t&&ym>=(t.desde||'0000')?+t.valor||0:0}
+const o2s=o=>`${o.feito||o.data<=TODAY?'Caiu':'Cai'} ${brl(o.valor)} em ${ddmm(o.data)}`;
+const tkConta=()=>contas.find(c=>c.ticket);
+function ticketSaldo(){const tc=tkConta();if(!tc)return 0;let s=0;for(const o of occs([tc],marcas,FIRST,LAST))if(o.feito||o.data<=TODAY)s+=o.valor;
+  for(const c of contas.filter(x=>x.orc))for(const[k,m]of Object.entries(marcas))if(k.startsWith(c.id+'@'))for(const g of m.gastos||[])if(g.pm==='ticket')s-=g.v;return r2(s)}
 function orcInfo(c,ym,ms){const oid=c.id+'@'+ym,m=ms[oid]||{};const tot=m.valor??c.valor,gs=m.gastos||[];
   const gasto=r2(gs.reduce((a,g)=>a+g.v,0)),tk=r2(gs.filter(g=>g.pm==='ticket').reduce((a,g)=>a+g.v,0));
-  const falta=r2(Math.max(0,tot-gasto)),tkLeft=r2(Math.max(0,ticketOf(ym)-tk));return{oid,m,tot,gs,gasto,falta,tkLeft,need:r2(Math.max(0,falta-tkLeft))}}
+  const falta=r2(Math.max(0,tot-gasto));return{oid,m,tot,gs,gasto,falta,tk,need:falta}}
 function orcOccs(c,ym,ms){
   const I=orcInfo(c,ym,ms);if(I.m.skip)return[];const out=[];
-  for(const g of I.gs){if(g.pm==='ticket')continue;out.push({oid:I.oid+'#'+g.id,cid:c.id,tipo:'d',nome:c.nome+' · gasto',valor:g.v,data:g.data,cat:c.cat,obs:'',urgente:false,feito:true,lab:'Gasto lançado',rec:false,cartao:g.pm||null,pc:false,pagoEm:g.em,orc:I.oid})}
-  if(I.need>0){const a=ym+'-01'>TODAY?ym+'-01':TODAY;if(a<=ym+'-'+dim(ym))out.push({oid:I.oid+'~mes',cid:c.id,tipo:'d',nome:c.nome+' · falta gastar no mês',valor:I.need,data:a,cat:c.cat,obs:`Já gasto ${brl(I.gasto)} de ${brl(I.tot)}${I.tkLeft?`. ${brl(I.tkLeft)} ainda no ticket`:''}`,urgente:false,feito:false,lab:'Sem data, vai gastando aos poucos',rec:false,cartao:null,pc:false,pagoEm:null,orc:I.oid,semData:true})}
+  for(const g of I.gs){out.push({tk:g.pm==='ticket',oid:I.oid+'#'+g.id,cid:c.id,tipo:'d',nome:c.nome+(g.pm==='ticket'?' · gasto no ticket':' · gasto'),valor:g.v,data:g.data,cat:c.cat,obs:'',urgente:false,feito:true,lab:g.pm==='ticket'?'Pago no ticket':'Gasto lançado',rec:false,cartao:g.pm&&g.pm!=='ticket'?g.pm:null,pc:false,pagoEm:g.em,orc:I.oid})}
+  if(I.need>0){const a=ym+'-01'>TODAY?ym+'-01':TODAY;if(a<=ym+'-'+dim(ym))out.push({oid:I.oid+'~mes',cid:c.id,tipo:'d',nome:c.nome+' · falta gastar no mês',valor:I.need,data:a,cat:c.cat,obs:`Já gasto ${brl(I.gasto)} de ${brl(I.tot)}`,urgente:false,feito:false,lab:'Sem data, vai gastando aos poucos',rec:false,cartao:null,pc:false,pagoEm:null,orc:I.oid,semData:true})}
   return out}
 function mk(c,oid,s,lab,ms){
   const m=ms[oid]||{};if(m.skip)return null;
-  return{oid,cid:c.id,tipo:c.tipo,nome:m.nome??c.nome,valor:m.valor??c.valor,data:m.data??s,cat:c.cat,obs:c.obs||'',urgente:!!c.urgente,feito:!!m.feito,lab:lab||'',rec:!(c.parcelas===1&&c.freq!=='semanal'),cartao:(m.cartao!==undefined?m.cartao:c.cartao)||null,pc:!!m.pagoCartao,pagoEm:m.pagoEm||null};
+  return{tkE:!!c.ticket,oid,cid:c.id,tipo:c.tipo,nome:m.nome??c.nome,valor:m.valor??c.valor,data:m.data??s,cat:c.cat,obs:c.obs||'',urgente:!!c.urgente,feito:!!m.feito,lab:lab||'',rec:!(c.parcelas===1&&c.freq!=='semanal'),cartao:(m.cartao!==undefined?m.cartao:c.cartao)||null,pc:!!m.pagoCartao,pagoEm:m.pagoEm||null};
 }
 function rideDays(c,from,to){
   const out=[];let d=pd(from+'-01');const end=pd(to+'-'+dim(to));const v=r2(c.horas*c.hora);
@@ -616,8 +619,8 @@ const allOccs=()=>buildScen(S).L;
 function render(){
   $('mlabel').textContent=mname(month);$('prev').disabled=month<=FIRST;$('next').disabled=month>=LAST;
   const B=buildScen(S),L=B.L,rd=B.rd,P=B.P;
-  {let sa=cfg.saldo;for(const o of L){if(!o.feito||o.cartao||jaNoSaldo(o,cfg))continue;sa+=o.tipo==='e'?o.valor:-o.valor}for(const r of rd)if(r.real)sa+=r.valor;sa=r2(sa);const g99=(cfg.ganhos||{})[TODAY];
-   if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').innerHTML=`<div class="nw main"><span>Na conta agora</span><b class="num">${brl(sa)}</b><button type="button" id="g99">+ Ganho da 99</button>${contas.some(c=>c.orc)?`<button type="button" data-gasto="">+ Gasto mercado</button>`:''}${g99&&g99.v?`<small>Hoje: ${brl(g99.v)} lançado</small>`:''}</div>`+CARDS().map(cd=>{const st=cardState(cd,L);return `<div class="nw"><span>${esc(cd.nome)} · livre</span><b class="num ${st.livre<0?'neg':''}">${brl(st.livre)}</b><small>de ${brl(cd.limite)}</small></div>`}).join('');
+  {let sa=cfg.saldo;for(const o of L){if(!o.feito||o.cartao||o.tk||o.tkE||jaNoSaldo(o,cfg))continue;sa+=o.tipo==='e'?o.valor:-o.valor}for(const r of rd)if(r.real)sa+=r.valor;sa=r2(sa);const g99=(cfg.ganhos||{})[TODAY];
+   if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').innerHTML=`<div class="nw main"><span>Na conta agora</span><b class="num">${brl(sa)}</b><button type="button" id="g99">+ Ganho da 99</button>${contas.some(c=>c.orc)?`<button type="button" data-gasto="">+ Gasto mercado</button>`:''}${g99&&g99.v?`<small>Hoje: ${brl(g99.v)} lançado</small>`:''}</div>`+(tkConta()?(()=>{const ts=ticketSaldo(),to=L.find(o=>o.tkE&&o.data.startsWith(TODAY.slice(0,7)));return `<div class="nw"><span>Ticket · saldo</span><b class="num ${ts<0?'neg':''}">${brl(ts)}</b><small>${to?`${o2s(to)} · <button type="button" data-edit="${esc(to.oid)}">mudar valor</button>`:'Sem ticket este mês'}</small></div>`})():'')+CARDS().map(cd=>{const st=cardState(cd,L);return `<div class="nw"><span>${esc(cd.nome)} · livre</span><b class="num ${st.livre<0?'neg':''}">${brl(st.livre)}</b><small>de ${brl(cd.limite)}</small></div>`}).join('');
    const mt=metaDia(L,rd,P);const mets=contas.filter(c=>c.meta&&!c.meta.feita);const gT=r2(mets.reduce((a,c)=>a+metaInfo(c).guardado,0));
    if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').insertAdjacentHTML('beforeend',(mt?`<div class="nw meta"><span>Meta de hoje na 99</span>${mt.folga?`<b>Folga</b><small>${mt.folga}</small>`:`<b class="num">${brl(mt.alvo)}</b><small>${mt.feito?`Já fez ${brl(mt.feito)}${mt.feito>=mt.alvo?' · meta batida!':' · faltam '+brl(mt.alvo-mt.feito)}`:`≈ ${String(Math.ceil(mt.alvo/cfg.hora*2)/2).replace('.',',')} h`}. ${mt.D?`Assim não falta dinheiro até ${ddmm(mt.ate)}.`:'Com isso não falta nos próximos 30 dias.'}</small>`}</div>`:'')+(mets.length?`<div class="nw"><span>Guardado nas metas</span><b class="num">${brl(gT)}</b><small><button type="button" data-go-metas="1">Ver metas</button></small></div>`:`<div class="nw"><span>Metas</span><b>Nenhuma ainda</b><small><button type="button" data-new-meta="1">+ Criar uma meta</button></small></div>`));
    window.__sa=sa}
@@ -657,7 +660,7 @@ function render(){
   }
   $('days').innerHTML=h||'<div class="empty">Nenhuma conta neste mês.</div>';
   const mb=B.buys.filter(o=>o.data.startsWith(month));
-  const orcH=contas.filter(c=>c.orc&&c.inicio.slice(0,7)<=month).map(c=>{const I=orcInfo(c,month,marcas);const pct=Math.min(100,I.tot?I.gasto/I.tot*100:0);return `<div class="card" style="margin-bottom:12px"><div class="ch"><b>${esc(c.nome)}</b><span class="muted">${MN[+month.slice(5)-1]}</span></div><div class="cl"><span class="muted">Já gasto</span><b class="num">${brl(I.gasto)}</b><span class="muted num">de ${brl(I.tot)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="cn"><span>Falta: <b class="num">${brl(I.falta)}</b>${I.tkLeft?` · ticket livre ${brl(I.tkLeft)}`:''}</span></div><button class="btn" type="button" data-gasto="${esc(I.oid)}">+ Lançar gasto</button></div>`}).join('');
+  const orcH=contas.filter(c=>c.orc&&c.inicio.slice(0,7)<=month).map(c=>{const I=orcInfo(c,month,marcas);const pct=Math.min(100,I.tot?I.gasto/I.tot*100:0);return `<div class="card" style="margin-bottom:12px"><div class="ch"><b>${esc(c.nome)}</b><span class="muted">${MN[+month.slice(5)-1]}</span></div><div class="cl"><span class="muted">Já gasto</span><b class="num">${brl(I.gasto)}</b><span class="muted num">de ${brl(I.tot)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="cn"><span>Falta: <b class="num">${brl(I.falta)}</b>${tkConta()?` · saldo no ticket ${brl(ticketSaldo())}`:''}</span></div><button class="btn" type="button" data-gasto="${esc(I.oid)}">+ Lançar gasto</button></div>`}).join('');
   document.querySelectorAll('[data-agr]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.agr===agrup));
   {const tot=ym=>{const t={};for(const o of L.concat(B.buys)){if(o.tipo!=='d'||o.fat||!o.data.startsWith(ym))continue;const k=o.cat||'Outro';t[k]=(t[k]||0)+o.valor}return t};
    const a=tot(month),pm=addM(month,-1),b=month>FIRST?tot(pm):null;const ks=Object.keys(a).sort((x,y)=>a[y]-a[x]);const mx=Math.max(1,...ks.map(k=>a[k]),...(b?Object.values(b):[]));
@@ -826,7 +829,7 @@ function openGasto(oid){const c=orcC();if(!c)return;if(!oid)oid=c.id+'@'+TODAY.s
 function drawGasto(){const c=orcC(),ym=gOid.split('@')[1],I=orcInfo(c,ym,marcas);const L=buildScen(S).L;
   $('gTitle').textContent='Alimentação · '+MN[+ym.slice(5)-1].toLowerCase();
   $('gInfo').textContent=`Já gasto ${brl(I.gasto)} de ${brl(I.tot)}. Falta ${brl(I.falta)}.`;
-  $('gOpts').innerHTML=`<button class="btn" type="button" data-gm="">Dinheiro da conta (Pix, débito)</button><button class="btn ghost" type="button" data-gm="ticket">Ticket (cartão alimentação)${ticketOf(ym)?` <span class="muted">· livre ${brl(I.tkLeft)}</span>`:''}</button>`+CARDS().map(cd=>`<button class="btn ghost" type="button" data-gm="${esc(cd.id)}">Cartão ${esc(cd.nome)} <span class="muted">· livre ${brl(cardState(cd,L).livre)}</span></button>`).join('');
+  $('gOpts').innerHTML=`<button class="btn" type="button" data-gm="">Dinheiro da conta (Pix, débito)</button><button class="btn ghost" type="button" data-gm="ticket">Ticket alimentação <span class="muted">· saldo ${brl(ticketSaldo())}</span></button>`+CARDS().map(cd=>`<button class="btn ghost" type="button" data-gm="${esc(cd.id)}">Cartão ${esc(cd.nome)} <span class="muted">· livre ${brl(cardState(cd,L).livre)}</span></button>`).join('');
   const nm=pm=>pm==='ticket'?'Ticket':pm?'Cartão '+(cardBy(pm)?.nome||pm):'Dinheiro da conta';
   $('gList').innerHTML=I.gs.length?'<p class="muted" style="margin:8px 0 4px">Gastos do mês</p>'+[...I.gs].sort((a,b)=>b.data.localeCompare(a.data)).map(g=>`<div class="dl"><span>${ddmm(g.data)} · ${nm(g.pm)}</span><span class="num">${brl(g.v)} <button type="button" class="ed" data-gdel="${esc(g.id)}" aria-label="Apagar gasto">✕</button></span></div>`).join(''):''}
 const saveG=m=>{marcas[gOid]=m;putMarca(gOid);drawGasto();render()};
