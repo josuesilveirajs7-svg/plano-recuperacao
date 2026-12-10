@@ -51,6 +51,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nw input{width:100%;min-height:40px;border-radius:8px;border:1px solid #2c4a42;padding:6px 8px;font-size:16px;color:#10211d;background:#fff}
 .cgrp>summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;padding:12px 4px;border-bottom:1px solid var(--line);font-weight:600}.cgrp>summary::-webkit-details-marker{display:none}.cgrp>summary>span:first-child::before{content:'▸ ';color:var(--soft)}.cgrp[open]>summary>span:first-child::before{content:'▾ '}
 .bx{display:grid;gap:2px;margin:6px 0}.bxw>summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;font-weight:600}.bxw>summary::-webkit-details-marker{display:none}.bxw>summary>span:first-child::before{content:'▸ ';color:var(--soft)}.bxw[open]>summary>span:first-child::before{content:'▾ '}.bxl{display:flex;justify-content:space-between;gap:8px;font-size:14px}.bxb{position:relative;height:6px;border-radius:6px;background:var(--line);overflow:hidden}.bxb i{position:absolute;inset:0 auto 0 0;background:var(--gl);border-radius:6px}.bxb s{position:absolute;left:0;bottom:0;height:3px;background:var(--ink,#10211d);text-decoration:none}
+.mcalc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.rit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.rit b{display:block;font-size:17px}.rit small{color:var(--soft);font-size:12px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin:4px 0 8px;background:var(--card)}
 .seg button{border:0;background:none;border-radius:999px;padding:6px 14px;min-height:36px;font:500 14px Inter,sans-serif;color:var(--soft);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--g);color:#fff}
@@ -304,15 +305,14 @@ td.neg{color:var(--coralt);font-weight:700}td.pos{color:var(--gl);font-weight:70
 <div class="sheet" id="msheet" hidden>
   <form id="mform" novalidate>
     <h2 style="margin:0" id="mTitle">Nova meta</h2>
-    <div class="seg" id="mTipoW"><button type="button" data-mt="poupar">Poupar</button><button type="button" data-mt="compra">Compra programada</button></div>
-    <label for="mNome" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Nome<input id="mNome" placeholder="Reserva de emergência" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
-    <label for="mAlvo" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Quanto quer juntar<input id="mAlvo" inputmode="decimal" placeholder="0,00" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
-    <label for="mIni" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Começar em<input type="month" id="mIni" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
-    <label for="mFim" id="mFimW" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Comprar em<input type="month" id="mFim" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
-    <label for="mMes" id="mMesW" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Guardar por mês<input id="mMes" inputmode="decimal" placeholder="0,00" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
-    <label for="mDia" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Dia de guardar<input id="mDia" inputmode="numeric" value="5" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
-    <p class="muted" id="mCalc" style="margin:0"></p>
-    <button class="btn" type="button" id="mSave">Salvar</button>
+    <label for="mNome" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Para que é a meta<input id="mNome" placeholder="Ex.: Reserva de emergência, celular novo" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
+    <label for="mAlvo" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Quanto quer juntar (R$)<input id="mAlvo" inputmode="decimal" placeholder="0,00" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
+    <label for="mFim" style="display:grid;gap:4px;font-size:14px;color:var(--soft)">Até quando<input type="date" id="mFim" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;color:var(--ink)"></label>
+    <div id="mCalc" class="mcalc"></div>
+    <p class="muted" style="margin:4px 0 0">Quero guardar:</p>
+    <div class="seg"><button type="button" data-mf="semana">Toda semana</button><button type="button" data-mf="mes">Todo mês</button></div>
+    <label class="tog" for="mCompra"><input type="checkbox" id="mCompra">É para comprar algo</label>
+    <button class="btn" type="button" id="mSave">Salvar meta</button>
     <div id="mExtra"></div>
     <button class="btn ghost" type="button" id="mCancel">Fechar</button>
   </form>
@@ -463,16 +463,26 @@ function occs(cs,ms,from,to){
   }
   return out.filter(Boolean).sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
 }
-function metaOccs(c,ms,from,to){
-  const M=c.meta,out=[];let acc=0;const st=c.inicio.slice(0,7);
-  for(let ym=st;ym<=to;ym=addM(ym,1)){if(M.feita||acc>=M.alvo-0.005)break;const oid=c.id+'@'+ym,m=ms[oid]||{};if(m.skip)continue;
-    const v=r2(m.valor??Math.min(M.mensal,M.alvo-acc));acc=r2(acc+v);if(ym<from)continue;
-    out.push({oid,cid:c.id,tipo:'d',nome:(M.tipo==='compra'?'Guardar para ':'')+c.nome,valor:v,data:m.data??ym+'-'+String(Math.min(c.dia,dim(ym))).padStart(2,'0'),cat:'Metas',obs:'',urgente:false,feito:!!m.feito,lab:'Meta',rec:false,cartao:null,pc:false,pagoEm:m.pagoEm||null,meta:c.id})}
-  for(const s of M.saidas||[])if(s.data.slice(0,7)>=from&&s.data.slice(0,7)<=to)out.push({oid:c.id+'@out-'+s.id,cid:c.id,tipo:'e',nome:'Tirado de '+c.nome,valor:s.v,data:s.data,cat:'Outro',obs:'',urgente:false,feito:true,lab:'Meta',rec:false,cartao:null,pc:false,pagoEm:s.em,meta:c.id,saida:true});
+function metaDates(M,c){const out=[];const st=pd(M.desde||c.inicio),end=pd(M.fim);let d=st;
+  if(M.freq==='mes'){let k=0;while(true){const y=st.getFullYear(),m=st.getMonth()+k;const dd=new Date(y,m,Math.min(st.getDate(),new Date(y,m+1,0).getDate()));if(dd>end)break;out.push(ymd(dd));k++}}
+  else while(d<=end){out.push(ymd(d));d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7)}
   return out}
-function metaInfo(c){const L=[];const occ=metaOccs({...c,meta:{...c.meta,feita:false}},marcas,FIRST,'2099-12');
-  const dep=r2(occ.filter(o=>!o.saida&&o.feito).reduce((a,o)=>a+o.valor,0)),sai=r2((c.meta.saidas||[]).reduce((a,s)=>a+s.v,0));
-  const plan=occ.filter(o=>!o.saida&&!o.feito);return{guardado:r2(dep-sai),dep,sai,prox:plan[0]||null,fim:plan.length?plan[plan.length-1].data:null}}
+function metaCore(c,ms){const M=c.meta,ds=metaDates(M,c);const win=ymd(new Date(pd(TODAY).getFullYear(),pd(TODAY).getMonth(),pd(TODAY).getDate()-(M.freq==='mes'?27:6)));
+  const dep=[],fut=[];for(const s of ds){const oid=c.id+'@'+s,m=ms[oid]||{};if(m.skip)continue;if(m.feito)dep.push({oid,s,v:+m.valor||0,m});else if(s>=win)fut.push({oid,s,m})}
+  const ext=(M.extras||[]).map(x=>({...x})),sai=r2((M.saidas||[]).reduce((a,s)=>a+s.v,0));
+  const guard=r2(dep.reduce((a,x)=>a+x.v,0)+ext.reduce((a,x)=>a+x.v,0)-sai);const falta=r2(Math.max(0,M.alvo-guard));
+  const n=fut.length,per=n?Math.ceil(falta/n*100)/100:0;fut.forEach((x,i)=>x.v=i===n-1?r2(falta-per*(n-1)):per);
+  return{dep,fut:M.feita||!falta?[]:fut.filter(x=>x.v>0),ext,sai,guard,falta,per}}
+function metaOccs(c,ms,from,to){
+  const M=c.meta;if(!M||!M.fim)return[];const K=metaCore(c,ms),out=[],inR=s=>s.slice(0,7)>=from&&s.slice(0,7)<=to;
+  const base={cid:c.id,tipo:'d',cat:'Metas',obs:'',urgente:false,rec:false,cartao:null,pc:false,meta:c.id,lab:'Meta'};
+  for(const x of K.dep)if(inR(x.s))out.push({...base,oid:x.oid,nome:'Guardar: '+c.nome,valor:x.v,data:x.m.data??x.s,feito:true,pagoEm:x.m.pagoEm||null});
+  for(const x of K.fut)if(inR(x.s))out.push({...base,oid:x.oid,nome:'Guardar: '+c.nome,valor:x.v,data:x.s,feito:false,pagoEm:null});
+  for(const x of K.ext)if(inR(x.data))out.push({...base,oid:c.id+'@ext-'+x.id,nome:'Guardar: '+c.nome,valor:x.v,data:x.data,feito:true,pagoEm:x.em,extra:true});
+  for(const s of M.saidas||[])if(inR(s.data))out.push({...base,tipo:'e',cat:'Outro',oid:c.id+'@out-'+s.id,nome:'Tirado de '+c.nome,valor:s.v,data:s.data,feito:true,pagoEm:s.em,saida:true});
+  return out}
+function metaInfo(c){const K=metaCore(c,marcas);return{guardado:K.guard,sai:K.sai,falta:K.falta,prox:K.fut[0]?{oid:K.fut[0].oid,valor:K.fut[0].v,data:K.fut[0].s}:null,fim:c.meta.fim,n:K.fut.length}}
+function metaRitmo(alvo,de,ate){const dias=Math.max(1,Math.round((pd(ate)-pd(de))/864e5)+1);return{dias,dia:alvo/dias,sem:alvo/dias*7,mes:alvo/dias*30.4}}
 function metaDia(L,rd,P){
   const per=r2(cfg.horas*cfg.hora);if(!per)return null;const G=cfg.ganhos||{};const isRide=s=>{const w=pd(s).getDay();return w>0&&!HOL.includes(s)};
   const end=ymd(new Date(pd(TODAY).getFullYear(),pd(TODAY).getMonth(),pd(TODAY).getDate()+30));
@@ -591,7 +601,7 @@ function render(){
   $('cards').innerHTML=CARDS().map(cd=>{const st=cardState(cd,L);livreT+=Math.max(0,st.livre);const pct=Math.min(100,Math.max(0,st.used/cd.limite*100));
     return `<div class="card"><div class="ch"><b>${esc(cd.nome)}</b><span class="muted">fecha dia ${cd.fecha}, vence dia ${cd.vence}</span></div><div class="cl"><span class="muted">Livre agora</span><b class="num ${st.livre<0?'negc':''}">${brl(st.livre)}</b><span class="muted num">de ${brl(cd.limite)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div>${st.next?`<div class="cn"><span>Próxima fatura: <b class="num">${brl(st.next.valor)}</b> em ${ddmm(st.next.data)}</span><button class="pay" type="button" data-pay="${esc(st.next.oid)}">Paguei</button></div>`:'<div class="cn muted">Nenhuma fatura em aberto</div>'}<button class="btn ghost" type="button" data-buy="${esc(cd.id)}">+ Registrar compra no ${esc(cd.nome)}</button></div>`}).join('');
   $('metas').innerHTML=contas.filter(c=>c.meta).map(c=>{const I=metaInfo(c),M=c.meta;const pct=Math.min(100,Math.max(0,I.guardado/M.alvo*100));
-    return `<div class="card"><div class="ch"><b>${esc(c.nome)}</b><span class="muted">${M.tipo==='compra'?'Compra programada':'Poupança'}</span></div><div class="cl"><span class="muted">Guardado</span><b class="num">${brl(I.guardado)}</b><span class="muted num">de ${brl(M.alvo)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="cn">${M.feita?'<span>Concluída</span>':I.prox?`<span>Próximo: <b class="num">${brl(I.prox.valor)}</b> em ${ddmm(I.prox.data)}${I.fim?` · chega lá em ${MN[+I.fim.slice(5,7)-1].toLowerCase()}/${I.fim.slice(2,4)}`:''}</span>${I.prox.data.slice(0,7)<=TODAY.slice(0,7)?`<button class="pay" type="button" data-pay="${esc(I.prox.oid)}">Guardei</button>`:''}`:'<span>Meta alcançada!</span>'}</div><button class="btn ghost" type="button" data-meta="${esc(c.id)}">Abrir</button></div>`}).join('')||'<p class="muted">Nenhuma meta ainda.</p>';
+    return `<div class="card"><div class="ch"><b>${esc(c.nome)}</b><span class="muted">${M.tipo==='compra'?'Compra':'Poupança'} · ${M.freq==='mes'?'todo mês':'toda semana'}</span></div><div class="cl"><span class="muted">Guardado</span><b class="num">${brl(I.guardado)}</b><span class="muted num">de ${brl(M.alvo)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="cn">${M.feita?'<span>Concluída</span>':I.prox?`<span>Próximo: <b class="num">${brl(I.prox.valor)}</b> em ${ddmm(I.prox.data)} · faltam ${brl(I.falta)} até ${ddmm(I.fim)}/${I.fim.slice(2,4)}</span>${I.prox.data<=TODAY?`<button class="pay" type="button" data-pay="${esc(I.prox.oid)}">Guardei</button>`:''}`:'<span>Meta alcançada!</span>'}</div><button class="btn ghost" type="button" data-meta="${esc(c.id)}">Abrir</button></div>`}).join('')||'<p class="muted">Nenhuma meta ainda.</p>';
   $('cardsTot').textContent=CARDS().length?'Livre nos cartões agora: '+brl(livreT):'';
   if(!document.activeElement?.closest?.('#cfg')){$('cSaldo').value=String(cfg.saldo).replace('.',',');$('cData').value=cfg.data;$('cHoras').value=String(cfg.horas).replace('.',',');$('cHora').value=String(cfg.hora).replace('.',',')}
   if(tab==='cen')scen();
@@ -701,32 +711,36 @@ const findOcc=oid=>{const b=buildScen(S);return b.L.find(o=>o.oid===oid)||b.buys
 function setDone(oid,v){
   const o=findOcc(oid);if(o&&o.orc){openGasto(o.orc);render();return}
   if(v&&o&&o.tipo==='d'&&!o.fat&&!o.meta){askPay(o);return}
-  if(o&&o.saida){openMeta(o.meta);return}
+  if(o&&(o.saida||o.extra)){openMeta(o.meta);return}
   const m={...(marcas[oid]||{}),feito:v};if(v)m.pagoEm=new Date().toISOString();else delete m.pagoEm;if(o&&o.meta){if(v)m.valor=o.valor;else delete m.valor}
   if(!v){if(m.pagoCartao||m.cartao===null){delete m.cartao;delete m.pagoCartao}if('dataOrig' in m){if(m.dataOrig)m.data=m.dataOrig;else delete m.data;delete m.dataOrig}}
   marcas[oid]=m;if(!v&&Object.keys(m).length===1)delete marcas[oid];putMarca(oid);render()}
-let mEd=null,mTipo='poupar';
-function mCalc(){const a=pnum($('mAlvo').value);$('mFimW').hidden=mTipo!=='compra';$('mMesW').hidden=mTipo==='compra';document.querySelectorAll('[data-mt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mt===mTipo));
-  if(mTipo==='compra'){const n=mdiff($('mIni').value||'',$('mFim').value||'')+1;$('mCalc').textContent=!isNaN(a)&&a>0&&n>0?`Guardar ${brl(Math.ceil(a/n))} por mês, durante ${n} mes${n>1?'es':''}.`:''}
-  else{const v=pnum($('mMes').value);const n=!isNaN(a)&&v>0?Math.ceil(a/v):0;$('mCalc').textContent=n?`Chega lá em ${n} mes${n>1?'es':''}.`:''}}
-function openMeta(id){const c=id&&contas.find(x=>x.id===id);mEd=c||null;mTipo=c?c.meta.tipo:'poupar';
-  $('mTitle').textContent=c?c.nome:'Nova meta';$('mNome').value=c?.nome||'';$('mAlvo').value=c?String(c.meta.alvo).replace('.',','):'';$('mIni').value=c?c.inicio.slice(0,7):(TODAY.slice(0,7)<FIRST?FIRST:TODAY.slice(0,7));
-  $('mFim').value=c?.meta.fim||'';$('mMes').value=c?String(c.meta.mensal).replace('.',','):'';$('mDia').value=c?.dia||5;
-  if(c){const I=metaInfo(c);$('mExtra').innerHTML=`<p class="muted" style="margin:6px 0">Guardado: <b>${brl(I.guardado)}</b>${I.sai?` (já tirou ${brl(I.sai)})`:''}</p><div style="display:grid;gap:8px"><button class="btn ghost" type="button" id="mOut">Tirar dinheiro desta meta</button>${c.meta.tipo==='compra'&&!c.meta.feita?'<button class="btn ghost" type="button" id="mDone">Comprei! Concluir meta</button>':''}<button class="btn ghost" type="button" id="mDel" style="color:var(--coralt)">Excluir meta</button></div>`}else $('mExtra').innerHTML='';
+let mEd=null,mFreq='semana';
+function mCalc(){const a=pnum($('mAlvo').value),f=$('mFim').value;document.querySelectorAll('[data-mf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mf===mFreq));
+  const g=mEd?metaInfo(mEd).guardado:0;const falta=r2((isNaN(a)?0:a)-g);
+  if(isNaN(a)||a<=0||!f||f<TODAY){$('mCalc').innerHTML=f&&f<TODAY?'<p>A data precisa ser depois de hoje.</p>':'<p class="muted">Coloque o valor e a data para ver quanto guardar.</p>';return}
+  const R=metaRitmo(Math.max(0,falta),TODAY,f);const sem=Math.max(1,Math.ceil(R.dias/7)),mes=Math.max(1,Math.round(R.dias/30.4));
+  $('mCalc').innerHTML=`<p style="margin:0 0 6px">${g?`Já tem ${brl(g)}. `:''}Para ${g?'completar':'juntar'} <b>${brl(Math.max(0,falta))}</b> em ${R.dias} dias, guarde:</p><div class="rit"><div><b class="num">${brl(Math.ceil(R.dia*100)/100)}</b><small>por dia</small></div><div><b class="num">${brl(Math.ceil(falta/sem*100)/100)}</b><small>por semana</small></div><div><b class="num">${brl(Math.ceil(falta/mes*100)/100)}</b><small>por mês</small></div></div>`}
+function openMeta(id){const c=id&&contas.find(x=>x.id===id);mEd=c||null;mFreq=c?.meta.freq||'semana';
+  $('mTitle').textContent=c?c.nome:'Nova meta';$('mNome').value=c?.nome||'';$('mAlvo').value=c?String(c.meta.alvo).replace('.',','):'';
+  const d6=new Date(pd(TODAY).getFullYear(),pd(TODAY).getMonth()+6,pd(TODAY).getDate());$('mFim').value=c?.meta.fim||ymd(d6);$('mFim').min=TODAY;$('mCompra').checked=c?.meta.tipo==='compra';
+  if(c){const I=metaInfo(c);$('mExtra').innerHTML=`<p class="muted" style="margin:6px 0">Guardado: <b>${brl(I.guardado)}</b>${I.sai?` (já tirou ${brl(I.sai)})`:''}</p><div style="display:grid;gap:8px"><button class="btn ghost" type="button" id="mIn">Guardei um valor agora</button><button class="btn ghost" type="button" id="mOut">Tirar dinheiro desta meta</button>${c.meta.tipo==='compra'&&!c.meta.feita?'<button class="btn ghost" type="button" id="mDone">Comprei! Concluir meta</button>':''}<button class="btn ghost" type="button" id="mDel" style="color:var(--coralt)">Excluir meta</button></div>`}else $('mExtra').innerHTML='';
   mCalc();$('msheet').hidden=false}
-['mAlvo','mMes','mIni','mFim'].forEach(i=>$(i).addEventListener('input',mCalc));
+['mAlvo','mFim'].forEach(i=>$(i).addEventListener('input',mCalc));
 $('mNew').addEventListener('click',()=>openMeta(null));
 $('mCancel').addEventListener('click',()=>{$('msheet').hidden=true});
-$('msheet').addEventListener('click',async e=>{if(e.target.id==='msheet'){$('msheet').hidden=true;return}
-  const t=e.target.closest('[data-mt]');if(t){mTipo=t.dataset.mt;mCalc();return}
+$('msheet').addEventListener('click',e=>{if(e.target.id==='msheet'){$('msheet').hidden=true;return}
+  const t=e.target.closest('[data-mf]');if(t){mFreq=t.dataset.mf;mCalc();return}
   const c=mEd;
-  if(e.target.id==='mSave'){const nome=$('mNome').value.trim(),alvo=pnum($('mAlvo').value),ini=$('mIni').value,dia=Math.min(28,Math.max(1,parseInt($('mDia').value)||5));
-    if(!nome||isNaN(alvo)||alvo<=0||!ini)return;let mensal,fim=null;
-    if(mTipo==='compra'){fim=$('mFim').value;const n=mdiff(ini,fim)+1;if(!fim||n<1)return;mensal=Math.ceil(alvo/n)}else{mensal=pnum($('mMes').value);if(isNaN(mensal)||mensal<=0)return}
-    const nc={...(c||{id:'meta-'+Math.random().toString(36).slice(2,8)}),tipo:'d',freq:'mensal',nome,valor:mensal,dia,inicio:ini,parcelas:null,cat:'Metas',obs:'',urgente:false,meta:{...(c?.meta||{}),tipo:mTipo,alvo:r2(alvo),mensal:r2(mensal),fim}};
+  if(e.target.id==='mSave'){const nome=$('mNome').value.trim(),alvo=pnum($('mAlvo').value),fim=$('mFim').value;
+    if(!nome){$('mNome').focus();return}if(isNaN(alvo)||alvo<=0){$('mAlvo').focus();return}if(!fim||fim<=TODAY){$('mFim').focus();return}
+    const desde=c&&c.meta.freq===mFreq?c.meta.desde:TODAY;
+    const nc={...(c||{id:'meta-'+Math.random().toString(36).slice(2,8)}),tipo:'d',freq:'mensal',nome,valor:0,dia:1,inicio:(c?.inicio)||TODAY.slice(0,7),parcelas:null,cat:'Metas',obs:'',urgente:false,meta:{...(c?.meta||{}),tipo:$('mCompra').checked?'compra':'poupar',alvo:r2(alvo),fim,freq:mFreq,desde}};
     const i=contas.findIndex(x=>x.id===nc.id);if(i>=0)contas[i]=nc;else contas.push(nc);putConta(nc);$('msheet').hidden=true;render();return}
   if(!c)return;
-  if(e.target.id==='mOut'){const v=pnum(prompt('Quanto vai tirar? (volta para a conta)')||'');if(isNaN(v)||v<=0)return;c.meta={...c.meta,saidas:[...(c.meta.saidas||[]),{id:Math.random().toString(36).slice(2,8),v:r2(v),data:TODAY,em:new Date().toISOString()}]};putConta(c);openMeta(c.id);render();return}
+  const add=(k,txt)=>{const v=pnum(prompt(txt)||'');if(isNaN(v)||v<=0)return;c.meta={...c.meta,[k]:[...(c.meta[k]||[]),{id:Math.random().toString(36).slice(2,8),v:r2(v),data:TODAY,em:new Date().toISOString()}]};putConta(c);openMeta(c.id);render()};
+  if(e.target.id==='mIn')return add('extras','Quanto guardou agora? (sai da conta)');
+  if(e.target.id==='mOut')return add('saidas','Quanto vai tirar? (volta para a conta)');
   if(e.target.id==='mDone'){c.meta={...c.meta,feita:true};putConta(c);$('msheet').hidden=true;render();return}
   if(e.target.id==='mDel'){if(!confirm('Excluir esta meta?'))return;contas=contas.filter(x=>x.id!==c.id);for(const k of Object.keys(marcas))if(k.startsWith(c.id+'@')){delete marcas[k];putMarca(k)}delConta(c.id);$('msheet').hidden=true;render()}});
 let rYm=null;
