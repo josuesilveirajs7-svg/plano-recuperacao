@@ -416,9 +416,11 @@ function mk(c,oid,s,lab,ms){
   return{oid,cid:c.id,tipo:c.tipo,nome:m.nome??c.nome,valor:m.valor??c.valor,data:m.data??s,cat:c.cat,obs:c.obs||'',urgente:!!c.urgente,feito:!!m.feito,lab:lab||'',rec:!(c.parcelas===1&&c.freq!=='semanal'),cartao:(m.cartao!==undefined?m.cartao:c.cartao)||null,pc:!!m.pagoCartao,pagoEm:m.pagoEm||null};
 }
 function rideDays(c,from,to){
-  const out=[];let d=pd(from+'-01');const end=pd(to+'-'+dim(to));const v=r2(c.horas*c.hora);if(!v)return out;
-  while(d<=end){const s=ymd(d),w=d.getDay();if(w>0&&w<7&&!HOL.includes(s)&&s>c.data)out.push({data:s,valor:v});d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}
-  return out;
+  const out=[];let d=pd(from+'-01');const end=pd(to+'-'+dim(to));const v=r2(c.horas*c.hora);
+  const G=c.ganhos||{};
+  while(d<=end){const s=ymd(d),w=d.getDay();if(v&&w>0&&w<7&&!HOL.includes(s)&&s>c.data&&s>=TODAY&&!G[s])out.push({data:s,valor:v});d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}
+  for(const[s,g]of Object.entries(G)){if(s<from+'-01'||s>to+'-31'||!g.v)continue;if(c.saldoEm&&g.em<c.saldoEm)continue;out.push({data:s<c.data?c.data:s,valor:g.v,real:true})}
+  return out.sort((a,b)=>a.data.localeCompare(b.data));
 }
 const CARDS=()=>cfg.cartoes||[];
 const cardBy=id=>CARDS().find(c=>c.id===id);
@@ -457,8 +459,8 @@ const allOccs=()=>buildScen(S).L;
 function render(){
   $('mlabel').textContent=mname(month);$('prev').disabled=month<=FIRST;$('next').disabled=month>=LAST;
   const B=buildScen(S),L=B.L,rd=B.rd,P=B.P;
-  {let sa=cfg.saldo;for(const o of L){if(!o.feito||o.cartao||jaNoSaldo(o,cfg))continue;sa+=o.tipo==='e'?o.valor:-o.valor}sa=r2(sa);
-   if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').innerHTML=`<div class="nw main"><span>Na conta agora</span><b class="num">${brl(sa)}</b><button type="button" id="fixSaldo">Corrigir o saldo</button></div>`+CARDS().map(cd=>{const st=cardState(cd,L);return `<div class="nw"><span>${esc(cd.nome)} · livre</span><b class="num ${st.livre<0?'neg':''}">${brl(st.livre)}</b><small>de ${brl(cd.limite)}</small></div>`}).join('');
+  {let sa=cfg.saldo;for(const o of L){if(!o.feito||o.cartao||jaNoSaldo(o,cfg))continue;sa+=o.tipo==='e'?o.valor:-o.valor}for(const r of rd)if(r.real)sa+=r.valor;sa=r2(sa);const g99=(cfg.ganhos||{})[TODAY];
+   if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').innerHTML=`<div class="nw main"><span>Na conta agora</span><b class="num">${brl(sa)}</b><button type="button" id="g99">+ Lançar ganho da 99</button>${g99&&g99.v?`<small>Hoje: ${brl(g99.v)} lançado</small>`:''}</div>`+CARDS().map(cd=>{const st=cardState(cd,L);return `<div class="nw"><span>${esc(cd.nome)} · livre</span><b class="num ${st.livre<0?'neg':''}">${brl(st.livre)}</b><small>de ${brl(cd.limite)}</small></div>`}).join('');
    window.__sa=sa}
   const mo=L.filter(o=>o.data.startsWith(month)),mr=rd.filter(r=>r.data.startsWith(month));
   $('fPay').textContent=brl(mo.filter(o=>o.tipo==='d'&&!o.feito).reduce((a,o)=>a+o.valor,0));
@@ -466,8 +468,8 @@ function render(){
   const endS=month+'-'+dim(month);const eb=endS>=cfg.data?balAt(P,endS,cfg):null;
   let res=mo.filter(o=>!jaNoSaldo(o,cfg)).reduce((a,o)=>a+(o.tipo==='e'?o.valor:-o.valor),0)+mr.reduce((a,r)=>a+r.valor,0);
   const st0=month===cfg.data.slice(0,7);if(st0)res+=cfg.saldo;$('fEndL').textContent=(res<0?'Falta no mês':'Sobra no mês')+(st0?' (já com o saldo de hoje)':'');$('fEnd').textContent=brl(Math.abs(res));$('fEnd').classList.toggle('neg',res<0);
-  {const rest=mr.filter(r=>r.data>=TODAY);const all=mr.length;const per=r2(cfg.horas*cfg.hora);const hz=String(cfg.horas).replace('.',',');
-   $('rideInfo').innerHTML=!per?'Sem corridas na projeção. Ajuste as horas em Cenários.':month<TODAY.slice(0,7)?`Corridas no mês: ${all} dias de corrida (seg. a sáb.) × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(all*per)}</b>`:`Corridas na 99: <b>${rest.length} dias de corrida (seg. a sáb.)</b> até ${dim(month)}/${month.slice(5)} × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(rest.length*per)}</b>, já incluído na projeção`}
+  {const real=mr.filter(r=>r.real).reduce((a,r)=>a+r.valor,0);const rest=mr.filter(r=>!r.real);const all=rest.length;const per=r2(cfg.horas*cfg.hora);const hz=String(cfg.horas).replace('.',',');
+   $('rideInfo').innerHTML=(!per||!all?'':`Corridas previstas: <b>${all} dias (seg. a sáb.)</b> × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(all*per)}</b>. `)+(real?`Já lançado da 99 no mês: <b class="num">${brl(real)}</b>`:'')}
   {const ml=MN[+month.slice(5)-1].toLowerCase()+'/'+month.slice(2,4);$('fAcc').textContent=eb===null||st0?'':'Acumulado de '+mshort(cfg.data.slice(0,7)).toLowerCase()+' até '+ml+': '+(eb<0?'falta '+brl0(-eb):'sobra '+brl0(eb))}
   // alerts
   const soon=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+3));const al=[];
@@ -483,13 +485,13 @@ function render(){
   $('alerts').innerHTML=al.join('')||'<div class="ok">Nada vencido nem vencendo nos próximos 3 dias, e o saldo previsto fecha.</div>';
   const nAl=L.filter(o=>o.tipo==='d'&&!o.feito&&o.data<=TODAY).length;$('badge').hidden=!nAl;$('badge').textContent=nAl;
   // days
-  let h='';const rs=Object.fromEntries(mr.map(r=>[r.data,r.valor]));
+  let h='';const rs={},rr={};for(const r of mr){rs[r.data]=(rs[r.data]||0)+r.valor;if(r.real)rr[r.data]=(rr[r.data]||0)+r.valor}
   const eff=o=>jaNoSaldo(o,cfg)?null:(o.data<cfg.data?cfg.data:o.data);
   for(let d=1;d<=dim(month);d++){
     const s=month+'-'+String(d).padStart(2,'0');if(s<cfg.data)continue;const its=L.filter(o=>eff(o)===s);const rv=rs[s]||0;if(!its.length&&!rv&&s!==cfg.data)continue;
     const ein=its.filter(o=>o.tipo==='e').reduce((a,o)=>a+o.valor,0)+rv,eout=its.filter(o=>o.tipo==='d').reduce((a,o)=>a+o.valor,0);
     const b=s>=cfg.data?balAt(P,s,cfg):null;
-    const lines=(s===cfg.data?`<div class="dl"><span>Na conta no começo do dia</span><span class="num">${brl(cfg.saldo)}</span></div>`:'')+(rv?`<div class="dl e"><span>Corridas (${String(cfg.horas).replace('.',',')} h)</span><span class="num">+${brl(rv)}</span></div>`:'')+its.map(o=>`<div class="dl ${o.tipo==='e'?'e':''} ${o.feito?'done':''}"><span>${esc(o.nome)}${o.data<s?' <b style="color:var(--coralt)">(atrasada)</b>':''}</span><span class="num">${o.tipo==='e'?'+':'−'}${brl(o.valor)}</span></div>`).join('');
+    const lines=(s===cfg.data?`<div class="dl"><span>Na conta no começo do dia</span><span class="num">${brl(cfg.saldo)}</span></div>`:'')+(rr[s]?`<div class="dl e done"><span>Ganho da 99 (lançado)</span><span class="num">+${brl(rr[s])}</span></div>`:'')+(rv-(rr[s]||0)>0.005?`<div class="dl e"><span>Corridas previstas (${String(cfg.horas).replace('.',',')} h)</span><span class="num">+${brl(rv-(rr[s]||0))}</span></div>`:'')+its.map(o=>`<div class="dl ${o.tipo==='e'?'e':''} ${o.feito?'done':''}"><span>${esc(o.nome)}${o.data<s?' <b style="color:var(--coralt)">(atrasada)</b>':''}</span><span class="num">${o.tipo==='e'?'+':'−'}${brl(o.valor)}</span></div>`).join('');
     h+=`<details class="dy ${s===TODAY?'is-today':''}"${s===TODAY?' open':''}><summary><span class="dn">${d}<small>${s===TODAY?'hoje':WD[pd(s).getDay()]}</small></span><span class="mv">${ein?`<span class="in num">+${brl(ein)}</span>`:''}${eout?`<span class="out num">−${brl(eout)}</span>`:''}</span><span class="bal num ${b!==null&&b<0?'neg':''}">${b===null?'':b<0?'falta '+brl(-b):brl(b)}<small>${b<0?'falta na conta':'na conta'}</small></span></summary><div class="dbody">${lines}</div></details>`;
   }
   $('days').innerHTML=h||'<div class="empty">Nenhuma conta neste mês.</div>';
@@ -595,8 +597,10 @@ let tab='resumo';
 function setTab(t){tab=t;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));['resumo','desp','ent','cen'].forEach(k=>$('p-'+k).hidden=k!==t);if(t==='cen')scen()}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
 $('now').addEventListener('click',e=>{
-  if(e.target.id==='fixSaldo'){const box=e.target.parentElement;box.innerHTML=`<span>Quanto tem na conta agora?</span><input id="nowIn" inputmode="decimal" value="${String(window.__sa).replace('.',',')}"><button type="button" id="nowOk">Salvar</button>`;$('nowIn').focus();$('nowIn').select()}
-  if(e.target.id==='nowOk'){const v=pnum($('nowIn').value);if(isNaN(v))return;cfg={...cfg,saldo:v,data:TODAY<cfg.data?cfg.data:TODAY,saldoEm:new Date().toISOString()};$('nowIn').blur();putCfg();render()}});
+  if(e.target.id==='g99'){const box=e.target.parentElement;const G=cfg.ganhos||{};box.innerHTML=`<span>Ganho da 99 (líquido)</span><input id="nowIn" inputmode="decimal" placeholder="0,00" value="${G[TODAY]?.v?String(G[TODAY].v).replace('.',','):''}"><input id="nowDt" type="date" value="${TODAY}" max="${TODAY}"><button type="button" id="nowOk">Salvar</button><button type="button" id="nowX">Cancelar</button>`;$('nowIn').focus();
+    $('nowDt').addEventListener('change',ev=>{const g=(cfg.ganhos||{})[ev.target.value];$('nowIn').value=g?.v?String(g.v).replace('.',','):''})}
+  if(e.target.id==='nowX'){$('nowIn').blur();render()}
+  if(e.target.id==='nowOk'){const v=pnum($('nowIn').value||'0'),s=$('nowDt').value||TODAY;if(isNaN(v)||v<0)return;const G={...(cfg.ganhos||{})};if(v)G[s]={v:r2(v),em:new Date().toISOString()};else delete G[s];cfg={...cfg,ganhos:G};$('nowIn').blur();putCfg();render()}});
 $('prev').addEventListener('click',()=>{month=addM(month,-1);render()});
 $('next').addEventListener('click',()=>{month=addM(month,1);render()});
 const findOcc=oid=>{const b=buildScen(S);return b.L.find(o=>o.oid===oid)||b.buys.find(o=>o.oid===oid)};
