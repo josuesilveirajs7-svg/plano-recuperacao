@@ -458,7 +458,7 @@ function render(){
   $('fEndL').textContent=res<0?'Falta no mês':'Sobra no mês';$('fEnd').textContent=brl(Math.abs(res));$('fEnd').classList.toggle('neg',res<0);
   {const rest=mr.filter(r=>r.data>=TODAY);const all=mr.length;const per=r2(cfg.horas*cfg.hora);const hz=String(cfg.horas).replace('.',',');
    $('rideInfo').innerHTML=!per?'Sem corridas na projeção. Ajuste as horas em Cenários.':month<TODAY.slice(0,7)?`Corridas no mês: ${all} dias úteis × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(all*per)}</b>`:`Corridas na 99: <b>${rest.length} dias úteis</b> até ${dim(month)}/${month.slice(5)} × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(rest.length*per)}</b>, já incluído na projeção`}
-  $('fAcc').textContent=eb===null?'':(eb<0?'Na conta no fim de '+MN[+month.slice(5)-1].toLowerCase()+': falta '+brl0(-eb):'Na conta no fim de '+MN[+month.slice(5)-1].toLowerCase()+': '+brl0(eb));
+  {const ml=MN[+month.slice(5)-1].toLowerCase()+'/'+month.slice(2,4);$('fAcc').textContent=eb===null?'':(month===cfg.data.slice(0,7)?'Acumulado ('+ml+', com o saldo de hoje): ':'Acumulado de '+mshort(cfg.data.slice(0,7)).toLowerCase()+' até '+ml+': ')+(eb<0?'falta '+brl0(-eb):'sobra '+brl0(eb))}
   // alerts
   const soon=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+3));const al=[];
   L.filter(o=>o.tipo==='d'&&!o.feito&&o.data<=soon).forEach(o=>{
