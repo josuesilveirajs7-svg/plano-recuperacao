@@ -42,6 +42,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px}
 .hero h1{font-size:clamp(28px,4.4vw,40px)}
 .mode{font-size:13px;color:var(--lime)}
+.now{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:14px}
+.nw{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.nw span{font-size:13px;color:#d5ebe3}.nw b{font:700 clamp(20px,3.2vw,26px)/1.1 "Inter Tight",sans-serif}.nw b.neg{color:#ffb4a8}.nw small{font-size:12px;color:#d5ebe3}
+.nw.main{background:var(--lime);color:#10211d;border-color:var(--lime)}.nw.main span,.nw.main small{color:#2c4a42}
+.nw button{justify-self:start;background:none;border:0;padding:4px 0;color:inherit;text-decoration:underline;font:500 13px Inter,sans-serif;cursor:pointer;min-height:32px}
+.nw input{width:100%;min-height:40px;border-radius:8px;border:1px solid #2c4a42;padding:6px 8px;font-size:16px;color:#10211d;background:#fff}
 .mnav{display:flex;align-items:center;gap:8px;margin-top:14px}
 .mnav button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:20px;cursor:pointer}
 .mnav button:disabled{opacity:.3;cursor:default}
@@ -55,6 +61,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 </style>
 <header class="band hero"><div class="wrap">
   <div class="top"><h1>Plano de recuperação</h1><span class="mode" id="mode">Carregando…</span></div>
+  <div class="now" id="now"></div>
   <div class="mnav"><button type="button" id="prev" aria-label="Mês anterior">‹</button><b id="mlabel">—</b><button type="button" id="next" aria-label="Próximo mês">›</button></div>
   <div class="figs">
     <div class="fg"><span>Falta pagar no mês</span><b class="num" id="fPay">—</b></div>
@@ -425,7 +432,7 @@ function applyCards(L0,ms){
   for(const cd of cards)for(const[ym,v]of Object.entries(cd.inicial||{})){const k=cd.id+'@'+ym;(F[k]=F[k]||{ini:0,b:[]}).ini+=v}
   for(const k of Object.keys(F)){const[id,ym]=k.split('@');if(ym<FIRST||ym>LAST)continue;const cd=cards.find(c=>c.id===id);const oid='fat-'+k;const m=ms[oid]||{};if(m.skip)continue;
     const n=F[k].b.length,calc=r2(F[k].ini+F[k].b.reduce((a,o)=>a+o.valor,0));
-    cash.push({oid,cid:'fat-'+id,tipo:'d',nome:'Fatura do '+cd.nome,valor:m.valor??calc,calc,data:fatDate(cd,ym),cat:'Cartão',obs:(F[k].ini?'Já usado antes'+(n?' + ':''):'')+(n?n+' compra'+(n>1?'s':'')+' no mês':''),urgente:false,feito:!!m.feito,lab:'',rec:false,fat:id,parts:F[k]})}
+    cash.push({oid,cid:'fat-'+id,tipo:'d',nome:'Fatura do '+cd.nome,valor:m.valor??calc,calc,data:fatDate(cd,ym),cat:'Cartão',obs:(F[k].ini?'Já usado antes'+(n?' + ':''):'')+(n?n+' compra'+(n>1?'s':'')+' no mês':''),urgente:false,feito:!!m.feito,pagoEm:m.pagoEm||null,lab:'',rec:false,fat:id,parts:F[k]})}
   cash.sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
   return{cash,buys};
 }
@@ -450,6 +457,9 @@ const allOccs=()=>buildScen(S).L;
 function render(){
   $('mlabel').textContent=mname(month);$('prev').disabled=month<=FIRST;$('next').disabled=month>=LAST;
   const B=buildScen(S),L=B.L,rd=B.rd,P=B.P;
+  {let sa=cfg.saldo;for(const o of L){if(!o.feito||o.cartao||jaNoSaldo(o,cfg))continue;sa+=o.tipo==='e'?o.valor:-o.valor}sa=r2(sa);
+   if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').innerHTML=`<div class="nw main"><span>Na conta agora</span><b class="num">${brl(sa)}</b><button type="button" id="fixSaldo">Corrigir o saldo</button></div>`+CARDS().map(cd=>{const st=cardState(cd,L);return `<div class="nw"><span>${esc(cd.nome)} · livre</span><b class="num ${st.livre<0?'neg':''}">${brl(st.livre)}</b><small>de ${brl(cd.limite)}</small></div>`}).join('');
+   window.__sa=sa}
   const mo=L.filter(o=>o.data.startsWith(month)),mr=rd.filter(r=>r.data.startsWith(month));
   $('fPay').textContent=brl(mo.filter(o=>o.tipo==='d'&&!o.feito).reduce((a,o)=>a+o.valor,0));
   $('fRec').textContent=brl(mo.filter(o=>o.tipo==='e'&&!o.feito).reduce((a,o)=>a+o.valor,0)+mr.filter(r=>r.data>=TODAY).reduce((a,r)=>a+r.valor,0));
@@ -584,6 +594,9 @@ $('sReset').addEventListener('click',()=>{S=JSON.parse(JSON.stringify(DEF));save
 let tab='resumo';
 function setTab(t){tab=t;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));['resumo','desp','ent','cen'].forEach(k=>$('p-'+k).hidden=k!==t);if(t==='cen')scen()}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
+$('now').addEventListener('click',e=>{
+  if(e.target.id==='fixSaldo'){const box=e.target.parentElement;box.innerHTML=`<span>Quanto tem na conta agora?</span><input id="nowIn" inputmode="decimal" value="${String(window.__sa).replace('.',',')}"><button type="button" id="nowOk">Salvar</button>`;$('nowIn').focus();$('nowIn').select()}
+  if(e.target.id==='nowOk'){const v=pnum($('nowIn').value);if(isNaN(v))return;cfg={...cfg,saldo:v,data:TODAY<cfg.data?cfg.data:TODAY,saldoEm:new Date().toISOString()};$('nowIn').blur();putCfg();render()}});
 $('prev').addEventListener('click',()=>{month=addM(month,-1);render()});
 $('next').addEventListener('click',()=>{month=addM(month,1);render()});
 const findOcc=oid=>{const b=buildScen(S);return b.L.find(o=>o.oid===oid)||b.buys.find(o=>o.oid===oid)};
