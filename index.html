@@ -433,6 +433,21 @@ h2{font-size:20px}
 html .login{background:var(--bg);color:var(--ink)}html .login label,html .login #lsub{color:var(--soft)!important}
 html .login input{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 html .login .btn{background:var(--ink);color:var(--bg)}html .login .link{color:var(--ink)}html .login .msg{color:var(--coralt)}
+
+:root{--hero:light-dark(#e9e9ed,#0c0c0e);--tile:light-dark(#ffffff,#1a1a1d);--track:light-dark(#e9e9ed,#1a1a1d)}
+.hero{background:var(--hero);padding-bottom:14px}
+.now,.figs{background:var(--hero);border-color:var(--hero);gap:2px}
+.nw,.nw.main,.nw.meta,.fg{background:var(--tile)}
+.nw.main button{background:var(--hero);border-color:transparent}
+.mnav{background:var(--ink);color:var(--bg);border-radius:999px;padding:4px;margin-top:14px}
+.mnav b{color:var(--bg)}
+.mnav button{border:0;background:color-mix(in srgb,var(--bg) 16%,transparent);color:var(--bg)}
+.mnav button:disabled{opacity:.25}
+.tabs{background:var(--bg);border-bottom:0;padding-top:8px;padding-bottom:8px}
+.tabs .wrap{background:var(--track);border-radius:14px;padding:4px;gap:2px}
+.tabs button{border:0!important;border-radius:10px;padding:9px 8px;min-height:40px;color:var(--soft)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs button[aria-selected=true] .badge{box-shadow:0 0 0 2px var(--ink)}
 </style>
 <style>
 .login{position:fixed;inset:0;z-index:30;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px}
