@@ -476,7 +476,7 @@ function render(){
   $('dList').innerHTML=listHTML(mo,'d',null,mb);$('eList').innerHTML=listHTML(mo,'e',mr);
   let livreT=0;
   $('cards').innerHTML=CARDS().map(cd=>{const st=cardState(cd,L);livreT+=Math.max(0,st.livre);const pct=Math.min(100,Math.max(0,st.used/cd.limite*100));
-    return `<div class="card"><div class="ch"><b>${esc(cd.nome)}</b><span class="muted">fecha dia ${cd.fecha}, vence dia ${cd.vence}</span></div><div class="cl"><span class="muted">Livre agora</span><b class="num ${st.livre<0?'negc':''}">${brl(st.livre)}</b><span class="muted num">de ${brl(cd.limite)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div>${st.next?`<div class="cn"><span>Próxima fatura: <b class="num">${brl(st.next.valor)}</b> em ${ddmm(st.next.data)}</span><button class="pay" type="button" data-pay="${esc(st.next.oid)}">Paguei</button></div>`:'<div class="cn muted">Nenhuma fatura em aberto</div>'}</div>`}).join('');
+    return `<div class="card"><div class="ch"><b>${esc(cd.nome)}</b><span class="muted">fecha dia ${cd.fecha}, vence dia ${cd.vence}</span></div><div class="cl"><span class="muted">Livre agora</span><b class="num ${st.livre<0?'negc':''}">${brl(st.livre)}</b><span class="muted num">de ${brl(cd.limite)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div>${st.next?`<div class="cn"><span>Próxima fatura: <b class="num">${brl(st.next.valor)}</b> em ${ddmm(st.next.data)}</span><button class="pay" type="button" data-pay="${esc(st.next.oid)}">Paguei</button></div>`:'<div class="cn muted">Nenhuma fatura em aberto</div>'}<button class="btn ghost" type="button" data-buy="${esc(cd.id)}">+ Registrar compra no ${esc(cd.nome)}</button></div>`}).join('');
   $('cardsTot').textContent=CARDS().length?'Livre nos cartões agora: '+brl(livreT):'';
   if(!document.activeElement?.closest?.('#cfg')){$('cSaldo').value=String(cfg.saldo).replace('.',',');$('cData').value=cfg.data;$('cHoras').value=String(cfg.horas).replace('.',',');$('cHora').value=String(cfg.hora).replace('.',',')}
   if(tab==='cen')scen();
@@ -583,6 +583,7 @@ document.body.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){setTab(g.dataset.go);window.scrollTo({top:0})}
   const ed=e.target.closest('[data-edit]');if(ed)openSheet(findOcc(ed.dataset.edit));
   const nw=e.target.closest('[data-new]');if(nw)openSheet(null,nw.dataset.new);
+  const by=e.target.closest('[data-buy]');if(by){openSheet(null,'d');$('fPag').value=by.dataset.buy;$('fTitle').textContent='Compra no cartão';pagInfo()}
 });
 $('cfg').addEventListener('submit',e=>{e.preventDefault();const s=pnum($('cSaldo').value),h=pnum($('cHoras').value),v=pnum($('cHora').value);if([s,h,v].some(isNaN)||!$('cData').value)return;cfg={...cfg,saldo:s,data:$('cData').value,horas:h,hora:v};putCfg();render()});
 
