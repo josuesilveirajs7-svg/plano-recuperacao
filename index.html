@@ -454,11 +454,11 @@ function render(){
   $('fPay').textContent=brl(mo.filter(o=>o.tipo==='d'&&!o.feito).reduce((a,o)=>a+o.valor,0));
   $('fRec').textContent=brl(mo.filter(o=>o.tipo==='e'&&!o.feito).reduce((a,o)=>a+o.valor,0)+mr.filter(r=>r.data>=TODAY).reduce((a,r)=>a+r.valor,0));
   const endS=month+'-'+dim(month);const eb=endS>=cfg.data?balAt(P,endS,cfg):null;
-  const res=mo.filter(o=>o.data>=cfg.data||!o.feito).reduce((a,o)=>a+(o.tipo==='e'?o.valor:-o.valor),0)+mr.reduce((a,r)=>a+r.valor,0);
+  const res=mo.filter(o=>!jaNoSaldo(o,cfg)).reduce((a,o)=>a+(o.tipo==='e'?o.valor:-o.valor),0)+mr.reduce((a,r)=>a+r.valor,0);
   $('fEndL').textContent=res<0?'Falta no mês':'Sobra no mês';$('fEnd').textContent=brl(Math.abs(res));$('fEnd').classList.toggle('neg',res<0);
   {const rest=mr.filter(r=>r.data>=TODAY);const all=mr.length;const per=r2(cfg.horas*cfg.hora);const hz=String(cfg.horas).replace('.',',');
    $('rideInfo').innerHTML=!per?'Sem corridas na projeção. Ajuste as horas em Cenários.':month<TODAY.slice(0,7)?`Corridas no mês: ${all} dias úteis × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(all*per)}</b>`:`Corridas na 99: <b>${rest.length} dias úteis</b> até ${dim(month)}/${month.slice(5)} × ${hz} h × ${brl(cfg.hora)} = <b class="num">${brl(rest.length*per)}</b>, já incluído na projeção`}
-  $('fAcc').textContent=eb===null?'':eb<0?'Somando os meses: falta '+brl0(-eb):'Somando os meses: sobra '+brl0(eb);
+  $('fAcc').textContent=eb===null?'':(eb<0?'Na conta no fim de '+MN[+month.slice(5)-1].toLowerCase()+': falta '+brl0(-eb):'Na conta no fim de '+MN[+month.slice(5)-1].toLowerCase()+': '+brl0(eb));
   // alerts
   const soon=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+3));const al=[];
   L.filter(o=>o.tipo==='d'&&!o.feito&&o.data<=soon).forEach(o=>{
@@ -480,7 +480,7 @@ function render(){
     const ein=its.filter(o=>o.tipo==='e').reduce((a,o)=>a+o.valor,0)+rv,eout=its.filter(o=>o.tipo==='d').reduce((a,o)=>a+o.valor,0);
     const b=s>=cfg.data?balAt(P,s,cfg):null;
     const lines=(s===cfg.data?`<div class="dl"><span>Na conta no começo do dia</span><span class="num">${brl(cfg.saldo)}</span></div>`:'')+(rv?`<div class="dl e"><span>Corridas (${String(cfg.horas).replace('.',',')} h)</span><span class="num">+${brl(rv)}</span></div>`:'')+its.map(o=>`<div class="dl ${o.tipo==='e'?'e':''} ${o.feito?'done':''}"><span>${esc(o.nome)}${o.data<s?' <b style="color:var(--coralt)">(atrasada)</b>':''}</span><span class="num">${o.tipo==='e'?'+':'−'}${brl(o.valor)}</span></div>`).join('');
-    h+=`<details class="dy ${s===TODAY?'is-today':''}"${s===TODAY?' open':''}><summary><span class="dn">${d}<small>${s===TODAY?'hoje':WD[pd(s).getDay()]}</small></span><span class="mv">${ein?`<span class="in num">+${brl(ein)}</span>`:''}${eout?`<span class="out num">−${brl(eout)}</span>`:''}</span><span class="bal num ${b!==null&&b<0?'neg':''}">${b===null?'':b<0?'falta '+brl(-b):brl(b)}<small>${s===cfg.data?(b<0?'falta no dia':'na conta no fim do dia'):b<0?'somando até aqui':'na conta'}</small></span></summary><div class="dbody">${lines}</div></details>`;
+    h+=`<details class="dy ${s===TODAY?'is-today':''}"${s===TODAY?' open':''}><summary><span class="dn">${d}<small>${s===TODAY?'hoje':WD[pd(s).getDay()]}</small></span><span class="mv">${ein?`<span class="in num">+${brl(ein)}</span>`:''}${eout?`<span class="out num">−${brl(eout)}</span>`:''}</span><span class="bal num ${b!==null&&b<0?'neg':''}">${b===null?'':b<0?'falta '+brl(-b):brl(b)}<small>${b<0?'falta na conta':'na conta'}</small></span></summary><div class="dbody">${lines}</div></details>`;
   }
   $('days').innerHTML=h||'<div class="empty">Nenhuma conta neste mês.</div>';
   const mb=B.buys.filter(o=>o.data.startsWith(month));
