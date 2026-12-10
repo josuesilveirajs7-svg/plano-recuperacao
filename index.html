@@ -406,7 +406,7 @@ function occs(cs,ms,from,to){
 }
 function mk(c,oid,s,lab,ms){
   const m=ms[oid]||{};if(m.skip)return null;
-  return{oid,cid:c.id,tipo:c.tipo,nome:m.nome??c.nome,valor:m.valor??c.valor,data:m.data??s,cat:c.cat,obs:c.obs||'',urgente:!!c.urgente,feito:!!m.feito,lab:lab||'',rec:!(c.parcelas===1&&c.freq!=='semanal'),cartao:(m.cartao!==undefined?m.cartao:c.cartao)||null,pc:!!m.pagoCartao};
+  return{oid,cid:c.id,tipo:c.tipo,nome:m.nome??c.nome,valor:m.valor??c.valor,data:m.data??s,cat:c.cat,obs:c.obs||'',urgente:!!c.urgente,feito:!!m.feito,lab:lab||'',rec:!(c.parcelas===1&&c.freq!=='semanal'),cartao:(m.cartao!==undefined?m.cartao:c.cartao)||null,pc:!!m.pagoCartao,pagoEm:m.pagoEm||null};
 }
 function rideDays(c,from,to){
   const out=[];let d=pd(from+'-01');const end=pd(to+'-'+dim(to));const v=r2(c.horas*c.hora);if(!v)return out;
@@ -435,9 +435,10 @@ function cardState(cd,L){
   const next=fats.filter(f=>!f.feito).sort((a,b)=>a.data.localeCompare(b.data))[0];
   return{used:r2(used),livre:r2(cd.limite-used),next,over:fats.filter(f=>!f.feito&&f.valor>cd.limite+0.005)};
 }
+const jaNoSaldo=(o,c)=>o.feito&&(o.pagoEm&&c.saldoEm?o.pagoEm<c.saldoEm:o.data<=c.data&&!o.pagoEm||o.data<c.data);
 function project(list,c,rd){
   const map={};const add=(s,v)=>{map[s]=(map[s]||0)+v};
-  for(const o of list){let s=o.data;if(s<c.data){if(o.feito)continue;s=c.data}add(s,o.tipo==='e'?o.valor:-o.valor)}
+  for(const o of list){if(jaNoSaldo(o,c))continue;let s=o.data;if(s<c.data)s=c.data;add(s,o.tipo==='e'?o.valor:-o.valor)}
   for(const r of rd)add(r.data,r.valor);
   let b=c.saldo;const res={};for(const s of Object.keys(map).sort()){b=r2(b+map[s]);res[s]=b}
   return res;
@@ -473,7 +474,7 @@ function render(){
   const nAl=L.filter(o=>o.tipo==='d'&&!o.feito&&o.data<=TODAY).length;$('badge').hidden=!nAl;$('badge').textContent=nAl;
   // days
   let h='';const rs=Object.fromEntries(mr.map(r=>[r.data,r.valor]));
-  const eff=o=>o.data<cfg.data?(o.feito?null:cfg.data):o.data;
+  const eff=o=>jaNoSaldo(o,cfg)?null:(o.data<cfg.data?cfg.data:o.data);
   for(let d=1;d<=dim(month);d++){
     const s=month+'-'+String(d).padStart(2,'0');if(s<cfg.data)continue;const its=L.filter(o=>eff(o)===s);const rv=rs[s]||0;if(!its.length&&!rv&&s!==cfg.data)continue;
     const ein=its.filter(o=>o.tipo==='e').reduce((a,o)=>a+o.valor,0)+rv,eout=its.filter(o=>o.tipo==='d').reduce((a,o)=>a+o.valor,0);
@@ -589,7 +590,7 @@ const findOcc=oid=>{const b=buildScen(S);return b.L.find(o=>o.oid===oid)||b.buys
 function setDone(oid,v){
   const o=findOcc(oid);
   if(v&&o&&o.tipo==='d'&&!o.fat){askPay(o);return}
-  const m={...(marcas[oid]||{}),feito:v};
+  const m={...(marcas[oid]||{}),feito:v};if(v)m.pagoEm=new Date().toISOString();else delete m.pagoEm;
   if(!v){if(m.pagoCartao||m.cartao===null){delete m.cartao;delete m.pagoCartao}if('dataOrig' in m){if(m.dataOrig)m.data=m.dataOrig;else delete m.data;delete m.dataOrig}}
   marcas[oid]=m;if(!v&&Object.keys(m).length===1)delete marcas[oid];putMarca(oid);render()}
 let payO=null;
@@ -603,7 +604,7 @@ const closePay=()=>{$('psheet').hidden=true;payO=null;render()};
 $('pCancel').addEventListener('click',closePay);
 $('psheet').addEventListener('click',e=>{if(e.target.id==='psheet')return closePay();const b=e.target.closest('[data-pm]');if(!b||!payO)return;
   const oid=payO.oid,m={...(marcas[oid]||{}),feito:true};
-  const pdv=$('pDate').value||TODAY;if(!('dataOrig' in m))m.dataOrig=m.data??null;m.data=pdv;
+  const pdv=$('pDate').value||TODAY;m.pagoEm=new Date().toISOString();if(!('dataOrig' in m))m.dataOrig=m.data??null;m.data=pdv;
   if(b.dataset.pm){m.cartao=b.dataset.pm;m.pagoCartao=true}else{m.cartao=null;delete m.pagoCartao}
   marcas[oid]=m;putMarca(oid);$('psheet').hidden=true;payO=null;render()});
 document.body.addEventListener('change',e=>{const id=e.target.dataset?.done;if(id)setDone(id,e.target.checked);if(e.target.id==='showPaid')render()});
@@ -614,7 +615,7 @@ document.body.addEventListener('click',e=>{
   const nw=e.target.closest('[data-new]');if(nw)openSheet(null,nw.dataset.new);
   const by=e.target.closest('[data-buy]');if(by){openSheet(null,'d');$('fPag').value=by.dataset.buy;$('fTitle').textContent='Compra no cartão';pagInfo()}
 });
-$('cfg').addEventListener('submit',e=>{e.preventDefault();const s=pnum($('cSaldo').value),h=pnum($('cHoras').value),v=pnum($('cHora').value);if([s,h,v].some(isNaN)||!$('cData').value)return;cfg={...cfg,saldo:s,data:$('cData').value,horas:h,hora:v};putCfg();render()});
+$('cfg').addEventListener('submit',e=>{e.preventDefault();const s=pnum($('cSaldo').value),h=pnum($('cHoras').value),v=pnum($('cHora').value);if([s,h,v].some(isNaN)||!$('cData').value)return;cfg={...cfg,saldo:s,data:$('cData').value,horas:h,hora:v,saldoEm:new Date().toISOString()};putCfg();render()});
 
 let ed=null,newTipo='d';
 function openSheet(o,tipo){
