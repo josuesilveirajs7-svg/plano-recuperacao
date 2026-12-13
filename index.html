@@ -139,6 +139,7 @@ h3{font-size:19px;margin-bottom:8px}
     </div>
     <p id="rideInfo"></p>
   </div>
+  <div id="cxW" hidden><div class="sech"><h2>Para confirmar</h2><span class="muted" id="cxN"></span></div><div class="lst" id="cxList"></div></div>
   <div class="sech"><h2>Alertas</h2><button class="lnk" type="button" id="alMore" hidden></button></div>
   <div class="alerts" id="alerts"></div>
   <div class="sech" id="metasTop"><h2>Metas</h2><button class="lnk" type="button" id="mNew">+ Nova meta</button></div>
@@ -191,6 +192,7 @@ h3{font-size:19px;margin-bottom:8px}
     <div class="row"><button class="btn" type="button" id="ntOn">Ativar avisos neste celular</button><button class="btn ghost" type="button" id="ntTest">Enviar um teste</button></div>
     <p class="muted" style="margin:0" id="ntMsg"></p>
   </div>
+  <div class="nt"><h3 style="margin:0">Ler notificações do banco</h3><p class="muted" style="margin:0">Endereço para colar no MacroDroid (não mande para ninguém).</p><div class="row"><button class="btn ghost" type="button" id="cxAddr">Copiar endereço</button></div></div>
   <p class="muted" style="margin-top:22px">Conectado como <b id="who">—</b>. <button class="lnk" type="button" id="pwChg">Mudar senha</button> · <button class="lnk" type="button" id="logout">Sair</button></p>
 </div></section>
 
@@ -330,6 +332,7 @@ td.neg{color:var(--coralt);font-weight:700}td.pos{color:var(--gl);font-weight:70
     <div class="qamt" aria-live="polite"><small>R$</small><b id="qAmt">0,00</b></div>
     <input id="qDesc" type="text" placeholder="O que foi? Ex.: mercado, gasolina, farmácia" aria-label="Descrição" autocomplete="off">
     <div class="chips" id="qCats"></div>
+    <div id="qOrcW"><p class="muted" style="margin:0 0 6px">Descontar de</p><div class="chips" id="qOrc"></div></div>
     <div id="qPayW"><p class="muted" style="margin:0 0 6px">Pagou com</p><div class="chips" id="qPay"></div></div>
     <label for="qDate" class="qdate">Dia<input id="qDate" type="date"></label>
     <div class="keys" id="qKeys"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="00">00</button><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="Apagar">⌫</button></div>
@@ -848,7 +851,7 @@ function render(){
   $('cardsTot').textContent=CARDS().length?'Livre nos cartões agora: '+brl(livreT):'';
   if(!document.activeElement?.closest?.('#cfg')){$('cSaldo').value=String(cfg.saldo).replace('.',',');$('cData').value=cfg.data;$('cHoras').value=String(cfg.horas).replace('.',',');$('cHora').value=String(cfg.hora).replace('.',',')}
   if(tab==='cen')scen();
-  subRender();
+  subRender();cxRender();
 }
 function listHTML(mo,tipo,mr,mb){
   const show=tipo==='e'||$('showPaid').checked;const its=mo.filter(o=>o.tipo===tipo&&(show||!o.feito)).concat(mb||[]);
@@ -1056,34 +1059,63 @@ function lockInfo(){const L=lkGet();$('lkInfo').textContent=L?`O app pede o PIN$
 {let hid=0;if(lkGet())lkShow('open');document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hid=Date.now();else if(lkGet()&&hid&&Date.now()-hid>60000&&$('lock').hidden)lkShow('open')})}
 
 /* lançamento rápido */
-let qT='d',qC=0,qCat='',qPm='',qCatAuto=true;
+let qT='d',qC=0,qCat='',qPm='',qCatAuto=true,qOrc='',qOrcAuto=true;
 const QSUG=[[/mercad|supermerc|feira|padaria|acougue|hortifruti|atacad|assai|comida|lanche|ifood|delivery|pizza|restaurante|pao\b/,'Alimentação'],[/gasolin|combust|oleo|pneu|oficina|moto|peca|revis|lavagem|corrente|freio/,'Moto'],[/farm|remedio|medic|consulta|exame|dentista|hospital/,'Saúde'],[/aluguel|luz|enel|agua|cagece|internet|gas\b|botij|limpeza/,'Casa'],[/caleb|escola|roupa|presente|fralda/,'Família'],[/cinema|passeio|bar\b|show|netflix|spotify|praia/,'Lazer'],[/shopee|mercado livre|amazon|shein|loja|pagaleve|koin/,'Loja/App']];
+const orcLabel=c=>/caleb/i.test(c.nome)?'Alimentação do Caleb':c.cat==='Alimentação'?'Mercado (casa)':c.cat==='Moto'?'Manutenção da moto':c.nome;
 const MANUT=/oleo|pneu|oficina|peca|revis|manuten|corrente|freio|relacao|lavagem/;
 function qDraw(){document.querySelectorAll('[data-qt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.qt===qT));$('qAmt').textContent=(qC/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
   $('qDesc').hidden=qT==='99';$('qCats').hidden=qT==='99';$('qPayW').hidden=qT!=='d';
   const cats=qT==='e'?CATE.filter(c=>c!=='Corridas'):CATD.filter(c=>c!=='Metas'&&c!=='Cartão');if(!cats.includes(qCat))qCat=qT==='e'?'Salário':'Outro';
   $('qCats').innerHTML=cats.map(c=>`<button type="button" data-qc="${esc(c)}" aria-pressed="${c===qCat}">${esc(c)}</button>`).join('');
-  const pms=[['','Dinheiro / Pix'],...(qCat==='Alimentação'&&tkConta()?[['ticket','Ticket']]:[]),...CARDS().map(cd=>[cd.id,cd.nome])];if(!pms.some(p=>p[0]===qPm))qPm='';
-  $('qPay').innerHTML=pms.map(([v,t])=>`<button type="button" data-qp="${esc(v)}" aria-pressed="${v===qPm}">${esc(t)}</button>`).join('');$('qErr').textContent=''}
-function openQuick(){qC=0;qCat='';qPm='';qCatAuto=true;$('qDesc').value='';$('qDate').value=TODAY;qDraw();$('qsheet').hidden=false}
+  const pms=[['','Dinheiro / Pix'],...(tkConta()?[['ticket','Ticket']]:[]),...CARDS().map(cd=>[cd.id,cd.nome])];if(!pms.some(p=>p[0]===qPm))qPm='';
+  if(qOrcAuto)qOrc=guessOrc(qCat,$('qDesc').value);const os=contas.filter(c=>c.orc);$('qOrcW').hidden=qT!=='d'||!os.length;
+  $('qOrc').innerHTML=[['','Gasto avulso'],...os.map(c=>[c.id,orcLabel(c)])].map(([v,t])=>`<button type="button" data-qo="${esc(v)}" aria-pressed="${v===qOrc}">${esc(t)}</button>`).join('');
+  const oc=os.find(c=>c.id===qOrc);if(!(oc&&oc.cat==='Alimentação')&&qPm==='ticket')qPm='';
+  $('qPay').innerHTML=pms.filter(p=>p[0]!=='ticket'||(oc&&oc.cat==='Alimentação')).map(([v,t])=>`<button type="button" data-qp="${esc(v)}" aria-pressed="${v===qPm}">${esc(t)}</button>`).join('');$('qErr').textContent=''}
+function openQuick(){qC=0;qCat='';qPm='';qCatAuto=true;qOrc='';qOrcAuto=true;$('qDesc').value='';$('qDate').value=TODAY;qDraw();$('qsheet').hidden=false}
 $('fab').addEventListener('click',openQuick);$('qCancel').addEventListener('click',()=>{$('qsheet').hidden=true});
 $('qsheet').addEventListener('click',e=>{if(e.target.id==='qsheet'){$('qsheet').hidden=true;return}
   const t=e.target.closest('[data-qt]');if(t){qT=t.dataset.qt;qDraw();return}
   const c=e.target.closest('[data-qc]');if(c){qCat=c.dataset.qc;qCatAuto=false;qDraw();return}
   const p=e.target.closest('[data-qp]');if(p){qPm=p.dataset.qp;qDraw();return}
+  const oo=e.target.closest('[data-qo]');if(oo){qOrc=oo.dataset.qo;qOrcAuto=false;const oc=contas.find(c=>c.id===qOrc);if(oc){qCat=oc.cat;qCatAuto=false}qDraw();return}
   const k=e.target.closest('[data-k]');if(k){const v=k.dataset.k;if(v==='del')qC=Math.floor(qC/10);else if(String(qC).length<9)qC=qC*(v==='00'?100:10)+(v==='00'?0:+v);qDraw()}});
-$('qDesc').addEventListener('input',()=>{if(!qCatAuto)return;const d=norm($('qDesc').value);const m=QSUG.find(([r])=>r.test(d));if(m&&qT==='d'){qCat=m[1];qDraw()}});
-$('qform').addEventListener('submit',e=>{e.preventDefault();const v=r2(qC/100),s=$('qDate').value||TODAY,ym=s.slice(0,7),now_=new Date().toISOString();
+$('qDesc').addEventListener('input',()=>{if(!qCatAuto){qDraw();return}const d=norm($('qDesc').value);const m=QSUG.find(([r])=>r.test(d));if(m&&qT==='d'){qCat=m[1];qDraw()}});
+function saveLanc({t,v,s,desc,cat,pm,orcId}){const ym=s.slice(0,7),now_=new Date().toISOString(),rid=()=>'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  if(t==='99'){const G={...(cfg.ganhos||{})};G[s]={v:r2((G[s]?.v||0)+v),em:now_};cfg={...cfg,ganhos:G};putCfg();return 'Ganho da 99 lançado'}
+  const orc=t==='d'&&orcId&&contas.find(c=>c.id===orcId);
+  if(pm==='ticket'&&!(orc&&orc.cat==='Alimentação'))return 'Ticket só vale para alimentação.';
+  if(orc){const oid=orc.id+'@'+ym;const m={...(marcas[oid]||{})};m.gastos=[...(m.gastos||[]),{id:Math.random().toString(36).slice(2,9),v,data:s,pm:pm||'',em:now_,desc}];marcas[oid]=m;putMarca(oid);return 'Descontado de '+orc.nome}
+  const id=rid();const c={id,tipo:t,freq:'mensal',nome:desc||(t==='d'?cat:'Entrada'),valor:v,dia:+s.slice(8),inicio:ym,parcelas:1,cat,obs:'',urgente:false,cartao:t==='d'&&pm?pm:null};
+  contas.push(c);if(!(t==='d'&&pm)){marcas[id+'@'+ym]={feito:true,pagoEm:now_};putMarca(id+'@'+ym)}putConta(c);return t==='d'?(pm?'Compra no cartão lançada':'Gasto lançado'):'Entrada lançada'}
+function guessOrc(cat,desc){const d=norm(desc);const os=contas.filter(c=>c.orc);
+  if(/caleb/.test(d))return os.find(c=>/caleb/i.test(c.nome))?.id||'';
+  if(cat==='Moto'&&MANUT.test(d))return os.find(c=>c.cat==='Moto')?.id||'';
+  if(cat==='Alimentação')return os.find(c=>c.cat==='Alimentação'&&!/caleb/i.test(c.nome))?.id||'';return ''}
+$('qform').addEventListener('submit',e=>{e.preventDefault();const v=r2(qC/100),s=$('qDate').value||TODAY,ym=s.slice(0,7);
   if(!v){$('qErr').textContent='Digite o valor.';return}if(ym<FIRST||ym>LAST){$('qErr').textContent='Escolha um dia dentro do plano.';return}
-  const desc=$('qDesc').value.trim(),rid=()=>'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  if(qT==='99'){const G={...(cfg.ganhos||{})};G[s]={v:r2((G[s]?.v||0)+v),em:now_};cfg={...cfg,ganhos:G};putCfg();toast('Ganho da 99 lançado')}
-  else{const orc=qT==='d'&&contas.find(c=>c.orc&&c.cat===qCat&&(qCat!=='Moto'||MANUT.test(norm(desc))));
-    if(qPm==='ticket'&&!(orc&&qCat==='Alimentação')){$('qErr').textContent='Ticket só vale para alimentação.';return}
-    if(orc){const oid=orc.id+'@'+ym;const m={...(marcas[oid]||{})};m.gastos=[...(m.gastos||[]),{id:Math.random().toString(36).slice(2,9),v,data:s,pm:qPm,em:now_,desc}];marcas[oid]=m;putMarca(oid);toast('Gasto lançado em '+orc.nome)}
-    else{const id=rid();const c={id,tipo:qT,freq:'mensal',nome:desc||(qT==='d'?qCat:'Entrada'),valor:v,dia:+s.slice(8),inicio:ym,parcelas:1,cat:qCat,obs:'',urgente:false,cartao:qT==='d'&&qPm?qPm:null};
-      contas.push(c);if(!(qT==='d'&&qPm)){marcas[id+'@'+ym]={feito:true,pagoEm:now_};putMarca(id+'@'+ym)}putConta(c);toast(qT==='d'?(qPm?'Compra no cartão lançada':'Gasto lançado'):'Entrada lançada')}}
-  $('qsheet').hidden=true;render()});
+  const desc=$('qDesc').value.trim();const r=saveLanc({t:qT,v,s,desc,cat:qCat,pm:qPm,orcId:qT==='d'?qOrc:''});
+  if(/só vale/.test(r)){$('qErr').textContent=r;return}toast(r);$('qsheet').hidden=true;render()});
 
+
+/* caixa de notificações do banco */
+let caixa=[];const cxSel={};
+function cxGuess(x){const desc=x.loja||'';const d=norm(desc);const m=QSUG.find(([r])=>r.test(d));const cat=x.tipo==='e'?'Outro':(m?m[1]:'Outro');return{cat,orc:x.tipo==='d'?guessOrc(cat,desc):'',pm:x.meio==='nubank'||x.meio==='c6'?x.meio:x.meio==='cartao'?(x.app&&/c6/i.test(x.app)?'c6':'nubank'):''}}
+const cxG=x=>{const s=cxSel[x.id]||{},g={...cxGuess(x),...s};if(s.cat&&!('orc' in s))g.orc=x.tipo==='d'?guessOrc(s.cat,x.loja||''):'';return g};
+function cxRender(){const L=caixa.filter(x=>x.status==='novo');$('cxW').hidden=!L.length;if(!L.length)return;$('cxN').textContent=L.length+(L.length>1?' novas':' nova');const os=contas.filter(c=>c.orc);
+  $('cxList').innerHTML=L.map(x=>{const g=cxG(x);const mt=x.meio==='nubank'||x.meio==='c6'?'Cartão '+(cardBy(x.meio)?.nome||x.meio):x.meio==='debito'?'Débito':x.meio==='pix'?'Pix':'Conta';
+    return `<div class="li cx"><div class="top2"><b>${esc(x.loja||x.titulo||'Notificação')}</b><b class="num ${x.tipo==='e'?'':''}">${x.tipo==='e'?'+':'−'}${brl(+x.valor)}</b></div><small>${esc(x.app||'Banco')} · ${mt} · ${ddmm(x.data||TODAY)}</small>
+    ${x.tipo==='d'?`<div class="chips">${[['','Gasto avulso'],...os.map(c=>[c.id,orcLabel(c)])].map(([v,t])=>`<button type="button" data-cxo="${x.id}|${esc(v)}" aria-pressed="${v===g.orc}">${esc(t)}</button>`).join('')}</div>
+    ${g.orc?'':`<div class="chips">${CATD.filter(c=>c!=='Metas'&&c!=='Cartão').map(c=>`<button type="button" data-cxc="${x.id}|${esc(c)}" aria-pressed="${c===g.cat}">${esc(c)}</button>`).join('')}</div>`}`:`<div class="chips"><button type="button" data-cx99="${x.id}" aria-pressed="${g.e99?'true':'false'}">É ganho da 99</button></div>`}
+    <div class="row"><button class="btn" type="button" data-cxok="${x.id}" style="min-height:40px">Lançar</button><button class="btn ghost" type="button" data-cxno="${x.id}" style="min-height:40px">Ignorar</button></div></div>`}).join('')}
+async function cxStatus(id,st){const x=caixa.find(y=>y.id===id);if(x)x.status=st;cxRender();try{if(typeof sb!=='undefined')await sb.from('caixa').update({status:st}).eq('id',id)}catch(e){}}
+$('cxList').addEventListener('click',e=>{const o=e.target.closest('[data-cxo]'),c=e.target.closest('[data-cxc]'),n=e.target.closest('[data-cx99]'),ok=e.target.closest('[data-cxok]'),no=e.target.closest('[data-cxno]');
+  if(o){const[id,v]=o.dataset.cxo.split('|');const oc=contas.find(c=>c.id===v);cxSel[id]={...(cxSel[id]||{}),orc:v,...(oc?{cat:oc.cat}:{})};cxRender()}
+  else if(c){const[id,v]=c.dataset.cxc.split('|');cxSel[id]={...(cxSel[id]||{}),cat:v};cxRender()}
+  else if(n){const id=n.dataset.cx99;cxSel[id]={...(cxSel[id]||{}),e99:!(cxSel[id]||{}).e99};cxRender()}
+  else if(no)cxStatus(no.dataset.cxno,'ignorado');
+  else if(ok){const id=ok.dataset.cxok,x=caixa.find(y=>y.id===id),g=cxG(x);const s=x.data||TODAY;if(s.slice(0,7)<FIRST||s.slice(0,7)>LAST){toast('Data fora do plano');return}
+    const r=saveLanc({t:x.tipo==='e'?(g.e99?'99':'e'):'d',v:r2(+x.valor),s,desc:x.loja||x.titulo||'',cat:g.cat,pm:x.tipo==='d'?g.pm:'',orcId:g.orc});toast(r);cxStatus(id,'ok');render()}});
 let tab='resumo';
 const SUB=['rel','plan','div','des','cen','busca','aj'];
 function setTab(t){tab=t;const nav=SUB.includes(t)?'mais':t;document.querySelectorAll('.bnav [data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===nav));
@@ -1248,6 +1280,7 @@ async function loadAll(){
   marcas=Object.fromEntries(b.data.map(r=>[r.id,r.data]));for(const k in keepM){if(keepM[k])marcas[k]=keepM[k];else delete marcas[k]}
   const g=c.data.find(r=>r.id==='geral');if(g&&!PEND.g){cfg={...SEED.cfg,...g.data};loadS(cfg.cen)}
   saveLocal();render();if(!nPend)warn('Sincronizado');
+  {const{data:cx}=await sb.from('caixa').select('*').eq('status','novo').order('criado',{ascending:false}).limit(50);if(cx){caixa=cx;cxRender()}}
 }
 function listen(){
   if(rt)sb.removeChannel(rt);
@@ -1255,6 +1288,7 @@ function listen(){
    .on('postgres_changes',{event:'*',schema:'public',table:'contas'},p=>{const k='c:'+((p.new&&p.new.id)||(p.old&&p.old.id));if(skipEcho(k,p.new&&p.new.updated_at))return;if(p.eventType==='DELETE')contas=contas.filter(c=>c.id!==p.old.id);else{const n={id:p.new.id,...p.new.data};const i=contas.findIndex(c=>c.id===n.id);if(i<0)contas.push(n);else contas[i]=n}soon()})
    .on('postgres_changes',{event:'*',schema:'public',table:'marcas'},p=>{const k='m:'+((p.new&&p.new.id)||(p.old&&p.old.id));if(skipEcho(k,p.new&&p.new.updated_at))return;if(p.eventType==='DELETE')delete marcas[p.old.id];else marcas[p.new.id]=p.new.data;soon()})
    .on('postgres_changes',{event:'*',schema:'public',table:'config'},p=>{if(skipEcho('g',p.new&&p.new.updated_at))return;if(p.new&&p.new.id==='geral'){cfg={...SEED.cfg,...p.new.data};loadS(cfg.cen);soon()}})
+   .on('postgres_changes',{event:'*',schema:'public',table:'caixa'},p=>{if(p.eventType==='DELETE'){caixa=caixa.filter(x=>x.id!==p.old.id)}else{const i=caixa.findIndex(x=>x.id===p.new.id);if(i>=0)caixa[i]=p.new;else caixa.unshift(p.new)}cxRender()})
    .subscribe();
 }
 let signup=false;
@@ -1276,6 +1310,7 @@ sb.auth.onAuthStateChange((ev,session)=>{
   if(session){const first=!logged;logged=true;showLogin(false);$('who').textContent=session.user.email;if(first){loadAll();listen();ntStatus()}}
   else{logged=false;showLogin(true)}
 });
+$('cxAddr').addEventListener('click',async()=>{try{const{data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/notificacao?endereco=1',{headers:{Authorization:'Bearer '+session.access_token}});const j=await r.json();if(!j.url)throw 0;try{await navigator.clipboard.writeText(j.url);toast('Endereço copiado')}catch(e){prompt('Copie o endereço:',j.url)}}catch(e){toast('Não deu para pegar o endereço')}});
 $('pwChg').addEventListener('click',async()=>{const p=prompt('Nova senha (mínimo 6 caracteres):');if(p==null)return;if(p.length<6){toast('A senha precisa ter 6 caracteres ou mais');return}const{error}=await sb.auth.updateUser({password:p});toast(error?'Não deu para mudar a senha':'Senha alterada')});
 $('logout').addEventListener('click',async()=>{await sb.auth.signOut();try{localStorage.removeItem(LK)}catch(e){}contas=[];marcas={};render()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadAll()});
