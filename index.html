@@ -191,7 +191,7 @@ h3{font-size:19px;margin-bottom:8px}
     <div class="row"><button class="btn" type="button" id="ntOn">Ativar avisos neste celular</button><button class="btn ghost" type="button" id="ntTest">Enviar um teste</button></div>
     <p class="muted" style="margin:0" id="ntMsg"></p>
   </div>
-  <p class="muted" style="margin-top:22px">Conectado como <b id="who">—</b>. <button class="lnk" type="button" id="logout">Sair</button></p>
+  <p class="muted" style="margin-top:22px">Conectado como <b id="who">—</b>. <button class="lnk" type="button" id="pwChg">Mudar senha</button> · <button class="lnk" type="button" id="logout">Sair</button></p>
 </div></section>
 
 <style>
@@ -1267,7 +1267,8 @@ $('lform').addEventListener('submit',async e=>{
   $('lBtn').disabled=true;$('lMsg').style.color='';$('lMsg').textContent='';
   if(signup){const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split('#')[0]}});$('lBtn').disabled=false;
     if(error){$('lMsg').textContent=/registered/i.test(error.message)?'Este e-mail já tem conta. Toque em “Já tenho conta”.':'Não deu para criar a conta: '+error.message;return}
-    if(!data.session){$('lMsg').style.color='#e6f5c8';$('lMsg').textContent='Conta criada. Abra o e-mail de confirmação e toque no link. Depois volte aqui e entre com a mesma senha.'}}
+    if(data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length){$('lMsg').textContent='Este e-mail já tem conta. Toque em “Já tenho conta: entrar” e use a senha que você criou.';return}
+    if(!data.session){$('lMsg').style.color='';$('lMsg').textContent='Conta criada. Abra o e-mail de confirmação e toque no link. Depois volte aqui e entre com a mesma senha.'}}
   else{const{error}=await sb.auth.signInWithPassword({email,password});$('lBtn').disabled=false;
     if(error)$('lMsg').textContent=/confirm/i.test(error.message)?'Falta confirmar o e-mail: toque no link que chegou na sua caixa de entrada.':'E-mail ou senha errados.'}
 });
@@ -1275,6 +1276,7 @@ sb.auth.onAuthStateChange((ev,session)=>{
   if(session){const first=!logged;logged=true;showLogin(false);$('who').textContent=session.user.email;if(first){loadAll();listen();ntStatus()}}
   else{logged=false;showLogin(true)}
 });
+$('pwChg').addEventListener('click',async()=>{const p=prompt('Nova senha (mínimo 6 caracteres):');if(p==null)return;if(p.length<6){toast('A senha precisa ter 6 caracteres ou mais');return}const{error}=await sb.auth.updateUser({password:p});toast(error?'Não deu para mudar a senha':'Senha alterada')});
 $('logout').addEventListener('click',async()=>{await sb.auth.signOut();try{localStorage.removeItem(LK)}catch(e){}contas=[];marcas={};render()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadAll()});
 window.addEventListener('online',()=>loadAll());
