@@ -1103,14 +1103,16 @@ let caixa=[];const cxSel={};
 function cxGuess(x){const desc=x.loja||'';const d=norm(desc);const m=QSUG.find(([r])=>r.test(d));const cat=x.tipo==='e'?'Outro':(m?m[1]:'Outro');return{cat,orc:x.tipo==='d'?guessOrc(cat,desc):'',pm:x.meio==='nubank'||x.meio==='c6'?x.meio:''}}
 const cxG=x=>{const s=cxSel[x.id]||{},g={...cxGuess(x),...s};if(s.cat&&!('orc' in s))g.orc=x.tipo==='d'?guessOrc(s.cat,x.loja||''):'';return g};
 function cxRender(){const L=caixa.filter(x=>x.status==='novo');$('cxW').hidden=!L.length;if(!L.length)return;$('cxN').textContent=L.length+(L.length>1?' novas':' nova');const os=contas.filter(c=>c.orc);
-  $('cxList').innerHTML=L.map(x=>{const g=cxG(x);const mt=x.meio==='nubank'||x.meio==='c6'?'Cartão '+(cardBy(x.meio)?.nome||x.meio):x.meio==='debito'?'Débito':x.meio==='pix'?'Pix':'Conta';
+  $('cxList').innerHTML=L.map(x=>{const g=cxG(x);const mt=x.meio==='nubank'||x.meio==='c6'?'Cartão '+(cardBy(x.meio)?.nome||x.meio):x.meio==='cartao'?'Cartão':x.meio==='debito'?'Débito':x.meio==='pix'?'Pix':'Conta';
     return `<div class="li cx"><div class="top2"><b>${esc(x.loja||x.titulo||'Notificação')}</b><b class="num ${x.tipo==='e'?'':''}">${x.tipo==='e'?'+':'−'}${brl(+x.valor)}</b></div><small>${esc(x.app||'Banco')} · ${mt} · ${ddmm(x.data||TODAY)}</small>
     ${x.tipo==='d'?`<div class="chips">${[['','Gasto avulso'],...os.map(c=>[c.id,orcLabel(c)])].map(([v,t])=>`<button type="button" data-cxo="${x.id}|${esc(v)}" aria-pressed="${v===g.orc}">${esc(t)}</button>`).join('')}</div>
+    <div class="chips">${[['','Dinheiro / Pix'],...(g.orc&&contas.find(c=>c.id===g.orc)?.cat==='Alimentação'&&tkConta()?[['ticket','Ticket']]:[]),...CARDS().map(cd=>[cd.id,'Cartão '+cd.nome])].map(([v,t])=>`<button type="button" data-cxp="${x.id}|${esc(v)}" aria-pressed="${v===g.pm}">${esc(t)}</button>`).join('')}</div>
     ${g.orc?'':`<div class="chips">${CATD.filter(c=>c!=='Metas'&&c!=='Cartão').map(c=>`<button type="button" data-cxc="${x.id}|${esc(c)}" aria-pressed="${c===g.cat}">${esc(c)}</button>`).join('')}</div>`}`:`<div class="chips"><button type="button" data-cx99="${x.id}" aria-pressed="${g.e99?'true':'false'}">É ganho da 99</button></div>`}
     <div class="row"><button class="btn" type="button" data-cxok="${x.id}" style="min-height:40px">Lançar</button><button class="btn ghost" type="button" data-cxno="${x.id}" style="min-height:40px">Ignorar</button></div></div>`}).join('')}
 async function cxStatus(id,st){const x=caixa.find(y=>y.id===id);if(x)x.status=st;cxRender();try{if(typeof sb!=='undefined')await sb.from('caixa').update({status:st}).eq('id',id)}catch(e){}}
 $('cxList').addEventListener('click',e=>{const o=e.target.closest('[data-cxo]'),c=e.target.closest('[data-cxc]'),n=e.target.closest('[data-cx99]'),ok=e.target.closest('[data-cxok]'),no=e.target.closest('[data-cxno]');
   if(o){const[id,v]=o.dataset.cxo.split('|');const oc=contas.find(c=>c.id===v);cxSel[id]={...(cxSel[id]||{}),orc:v,...(oc?{cat:oc.cat}:{})};cxRender()}
+  else if(e.target.closest('[data-cxp]')){const[id,v]=e.target.closest('[data-cxp]').dataset.cxp.split('|');cxSel[id]={...(cxSel[id]||{}),pm:v};cxRender()}
   else if(c){const[id,v]=c.dataset.cxc.split('|');cxSel[id]={...(cxSel[id]||{}),cat:v};cxRender()}
   else if(n){const id=n.dataset.cx99;cxSel[id]={...(cxSel[id]||{}),e99:!(cxSel[id]||{}).e99};cxRender()}
   else if(no)cxStatus(no.dataset.cxno,'ignorado');
