@@ -1100,7 +1100,7 @@ $('qform').addEventListener('submit',e=>{e.preventDefault();const v=r2(qC/100),s
 
 /* caixa de notificações do banco */
 let caixa=[];const cxSel={};
-function cxGuess(x){const desc=x.loja||'';const d=norm(desc);const m=QSUG.find(([r])=>r.test(d));const cat=x.tipo==='e'?'Outro':(m?m[1]:'Outro');return{cat,orc:x.tipo==='d'?guessOrc(cat,desc):'',pm:x.meio==='nubank'||x.meio==='c6'?x.meio:x.meio==='cartao'?(x.app&&/c6/i.test(x.app)?'c6':'nubank'):''}}
+function cxGuess(x){const desc=x.loja||'';const d=norm(desc);const m=QSUG.find(([r])=>r.test(d));const cat=x.tipo==='e'?'Outro':(m?m[1]:'Outro');return{cat,orc:x.tipo==='d'?guessOrc(cat,desc):'',pm:x.meio==='nubank'||x.meio==='c6'?x.meio:''}}
 const cxG=x=>{const s=cxSel[x.id]||{},g={...cxGuess(x),...s};if(s.cat&&!('orc' in s))g.orc=x.tipo==='d'?guessOrc(s.cat,x.loja||''):'';return g};
 function cxRender(){const L=caixa.filter(x=>x.status==='novo');$('cxW').hidden=!L.length;if(!L.length)return;$('cxN').textContent=L.length+(L.length>1?' novas':' nova');const os=contas.filter(c=>c.orc);
   $('cxList').innerHTML=L.map(x=>{const g=cxG(x);const mt=x.meio==='nubank'||x.meio==='c6'?'Cartão '+(cardBy(x.meio)?.nome||x.meio):x.meio==='debito'?'Débito':x.meio==='pix'?'Pix':'Conta';
