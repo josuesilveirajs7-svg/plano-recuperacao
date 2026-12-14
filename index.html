@@ -130,6 +130,7 @@ h3{font-size:19px;margin-bottom:8px}
 <section class="panel band" id="p-resumo"><div class="wrap">
   <div id="nowMain" class="balc"></div>
   <div class="now" id="now"></div>
+  <div id="orcHome"></div>
   <div class="mcard">
     <div class="mch"><b>Este mês</b><span class="muted" id="mlabel2"></span></div>
     <div class="figs">
@@ -179,6 +180,9 @@ h3{font-size:19px;margin-bottom:8px}
     <label for="cHora">Ganho por hora (líquido)<input id="cHora" inputmode="decimal" type="text"></label>
     <button class="btn" type="submit">Atualizar</button>
   </form>
+  <h3>Cor do app</h3>
+  <p class="muted" style="margin-top:0">O modo claro ou escuro muda no botão lá em cima.</p>
+  <div class="sw" id="ajCor"></div>
   <h3>Categorias</h3>
   <p class="muted" style="margin-top:0">Toque no nome para mudar. Ao excluir, as contas daquela categoria vão para “Outro”.</p>
   <div id="ajCats"></div>
@@ -613,6 +617,33 @@ h3{font:600 16px/1.3 Inter,sans-serif}
 .appbar .mnav{flex:1;min-width:0}.appbar .mnav b{white-space:nowrap;font-size:15px}
 .appbar .mode{max-width:84px;font-size:10px}
 .now{align-items:flex-start}
+
+/* gastos do mês */
+.oblk{margin-top:14px;margin-bottom:12px;display:grid;gap:12px}
+.orow{display:grid;gap:5px}.orl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.orl b{font-weight:600}.oadd{border:0;background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:34px;font:600 13px Inter,sans-serif;cursor:pointer}
+/* temas de cor */
+html{--acc:var(--ink);--onacc:var(--bg)}
+html[data-acc=verde]{--acc:light-dark(#0f766e,#2dd4bf);--onacc:light-dark(#ffffff,#03201c)}
+html[data-acc=azul]{--acc:light-dark(#1d4ed8,#60a5fa);--onacc:light-dark(#ffffff,#071833)}
+html[data-acc=roxo]{--acc:light-dark(#6d28d9,#a78bfa);--onacc:light-dark(#ffffff,#1a0b3b)}
+html[data-acc=vinho]{--acc:light-dark(#9f1239,#fb7185);--onacc:light-dark(#ffffff,#3a0612)}
+html[data-acc=laranja]{--acc:light-dark(#c2410c,#fb923c);--onacc:light-dark(#ffffff,#2d1203)}
+html[data-acc=rosa]{--acc:light-dark(#be185d,#f472b6);--onacc:light-dark(#ffffff,#3b0820)}
+html[data-acc]:not([data-acc=preto]){--card:color-mix(in srgb,var(--acc) 7%,light-dark(#f5f5f7,#111113));--hero:color-mix(in srgb,var(--acc) 10%,light-dark(#e9e9ed,#0c0c0e))}
+.balc{background:var(--acc);color:var(--onacc)}.balc .nw.main b{color:var(--onacc)}
+.balc .nw.main span{color:color-mix(in srgb,var(--onacc) 72%,var(--acc))}
+.balc .nw.main button{background:color-mix(in srgb,var(--onacc) 18%,transparent);color:var(--onacc)}
+.btn{background:var(--acc);color:var(--onacc)}.btn.ghost{background:none;color:var(--ink)}
+.bnav .fab{background:var(--acc);color:var(--onacc)}.bnav button[aria-selected=true]{color:var(--acc)}
+.seg button[aria-pressed="true"],.chips button[aria-pressed=true]{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.cbar i,.bxb i{background:var(--acc)}.ctag,.badge2,.toast{background:var(--acc);color:var(--onacc)}
+.al.today{border-left-color:var(--acc)}.lnk{color:var(--acc)}.tog input,.rng input[type=range]{accent-color:var(--acc)}
+.res{background:var(--acc);color:var(--onacc)}.menu button i{background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+.oadd{color:var(--acc)}.dots i{border-color:var(--acc)}.dots i.on{background:var(--acc)}
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 22px}
+.sw button{width:46px;height:46px;border-radius:50%;border:3px solid var(--bg);outline:2px solid transparent;cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{outline-color:var(--ink)}
 .badge2{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--ink);color:var(--bg)}
 </style>
 <style>
@@ -735,6 +766,11 @@ function metaOccs(c,ms,from,to){
   return out}
 function metaInfo(c){const K=metaCore(c,marcas);return{guardado:K.guard,sai:K.sai,falta:K.falta,prox:K.fut[0]?{oid:K.fut[0].oid,valor:K.fut[0].v,data:K.fut[0].s}:null,fim:c.meta.fim,n:K.fut.length}}
 function metaRitmo(alvo,de,ate){const dias=Math.max(1,Math.round((pd(ate)-pd(de))/864e5)+1);return{dias,dia:alvo/dias,sem:alvo/dias*7,mes:alvo/dias*30.4}}
+function orcBlock(ym){const os=contas.filter(c=>c.orc&&c.inicio.slice(0,7)<=ym).sort((a,b)=>orcRank(a)-orcRank(b));if(!os.length)return '';let tg=0,tt=0;
+  const rows=os.map(c=>{const I=orcInfo(c,ym,marcas);tg+=I.gasto;tt+=I.tot;const pct=Math.min(100,I.tot?I.gasto/I.tot*100:0);
+    return `<div class="orow"><div class="orl"><b>${esc(orcLabel(c))}</b><span class="num"><b>${brl(I.gasto)}</b> <small class="muted">de ${brl0(I.tot)}</small></span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="orl"><small class="muted">${I.falta>0?`Falta ${brl(I.falta)}`:'Valor do mês usado'}</small><button type="button" class="oadd" data-gasto="${esc(I.oid)}" aria-label="Lançar gasto em ${esc(orcLabel(c))}">+ Lançar</button></div></div>`}).join('');
+  return `<div class="card oblk"><div class="ch"><b>Gastos do mês</b><span class="muted num">${brl0(tg)} de ${brl0(tt)}</span></div>${rows}${tkConta()?`<div class="orl" style="margin-top:8px"><small class="muted">Saldo no ticket: <b>${brl(ticketSaldo())}</b></small></div>`:''}</div>`}
+const orcRank=c=>/caleb/i.test(c.nome)?1:c.cat==='Alimentação'?0:c.cat==='Moto'?2:3;
 function metaMes(ym,P,rd){const end=ym+'-'+dim(ym);if(end<TODAY||end<cfg.data)return null;const G=cfg.ganhos||{};
   const endBal=balAt(P,end,cfg),proj=r2(rd.filter(r=>!r.real&&r.data.startsWith(ym)).reduce((a,r)=>a+r.valor,0)),base=r2(endBal-proj);
   const isRide=s=>{const w=pd(s).getDay();return w>0&&!HOL.includes(s)};let days=0;const st=ym+'-01'>TODAY?ym+'-01':TODAY;
@@ -811,7 +847,7 @@ function render(){syncCats();
   $('mlabel').textContent=MN[+month.slice(5)-1]+' '+month.slice(0,4);if($('mlabel2'))$('mlabel2').textContent=mname(month);$('prev').disabled=month<=FIRST;$('next').disabled=month>=LAST;
   const B=buildScen(S),L=B.L,rd=B.rd,P=B.P;
   {let sa=cfg.saldo;for(const o of L){if(!o.feito||o.cartao||o.tk||o.tkE||jaNoSaldo(o,cfg))continue;sa+=o.tipo==='e'?o.valor:-o.valor}for(const r of rd)if(r.real)sa+=r.valor;sa=r2(sa);const g99=(cfg.ganhos||{})[TODAY];
-   if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').innerHTML=`<div class="nw main"><span>Na conta agora</span><b class="num">${brl(sa)}</b><button type="button" id="g99">+ Ganho da 99</button>${contas.some(c=>c.orc)?`<button type="button" data-gasto="">+ Gasto mercado</button>`:''}${contas.filter(c=>c.orc&&c.cat!=='Alimentação').map(c=>`<button type="button" data-gasto="${esc(c.id+'@'+TODAY.slice(0,7))}">+ ${esc(c.cat==='Moto'?'Manutenção moto':c.nome)}</button>`).join('')}${g99&&g99.v?`<small>Hoje: ${brl(g99.v)} lançado</small>`:''}</div>`+(tkConta()?(()=>{const ts=ticketSaldo(),to=L.find(o=>o.tkE&&o.data.startsWith(TODAY.slice(0,7)));return `<div class="nw"><span>Ticket · saldo</span><b class="num ${ts<0?'neg':''}">${brl(ts)}</b><small>${to?`${o2s(to)} · <button type="button" data-edit="${esc(to.oid)}">mudar valor</button>`:'Sem ticket este mês'}</small></div>`})():'')+CARDS().map(cd=>{const st=cardState(cd,L);return `<div class="nw"><span>${esc(cd.nome)} · livre</span><b class="num ${st.livre<0?'neg':''}">${brl(st.livre)}</b><small>de ${brl(cd.limite)}</small></div>`}).join('');
+   if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').innerHTML=`<div class="nw main"><span>Na conta agora</span><b class="num">${brl(sa)}</b><button type="button" id="g99">+ Ganho da 99</button>${g99&&g99.v?`<small>Hoje: ${brl(g99.v)} lançado</small>`:''}</div>`+(tkConta()?(()=>{const ts=ticketSaldo(),to=L.find(o=>o.tkE&&o.data.startsWith(TODAY.slice(0,7)));return `<div class="nw"><span>Ticket · saldo</span><b class="num ${ts<0?'neg':''}">${brl(ts)}</b><small>${to?`${o2s(to)} · <button type="button" data-edit="${esc(to.oid)}">mudar valor</button>`:'Sem ticket este mês'}</small></div>`})():'')+CARDS().map(cd=>{const st=cardState(cd,L);return `<div class="nw"><span>${esc(cd.nome)} · livre</span><b class="num ${st.livre<0?'neg':''}">${brl(st.livre)}</b><small>de ${brl(cd.limite)}</small></div>`}).join('');
    const mt=metaMes(TODAY.slice(0,7),P,rd);const mets=contas.filter(c=>c.meta&&!c.meta.feita);const gT=r2(mets.reduce((a,c)=>a+metaInfo(c).guardado,0));
    if(!document.activeElement||document.activeElement.id!=='nowIn')$('now').insertAdjacentHTML('beforeend',(mt?`<div class="nw meta"><span>99 para zerar o mês</span>${mt.need<=0?`<b>Mês coberto ✓</b><small>Sem rodar mais, sobra ${brl0(mt.base)}. Tudo o que fizer na 99 é sobra.</small>`:`<b class="num">${brl0(mt.perDay)}/dia</b><small>${mt.days} dia${mt.days>1?'s':''} até o fim do mês (≈ ${hrs(mt.perDay)} h por dia). ${mt.folga?'Hoje é folga.':mt.hoje?`Hoje já fez ${brl0(mt.hoje)}.`:''}</small>`}</div>`:'')+(mets.length?`<div class="nw"><span>Guardado nas metas</span><b class="num">${brl(gT)}</b><small><button type="button" data-go-metas="1">Ver metas</button></small></div>`:`<div class="nw"><span>Metas</span><b>Nenhuma ainda</b><small><button type="button" data-new-meta="1">+ Criar uma meta</button></small></div>`));
    {const mn=$('now').querySelector('.nw.main');if(mn)$('nowMain').replaceChildren(mn)}
@@ -853,7 +889,7 @@ function render(){syncCats();
   }
   $('days').innerHTML=h||'<div class="empty">Nenhuma conta neste mês.</div>';
   const mb=B.buys.filter(o=>o.data.startsWith(month));
-  const orcH=contas.filter(c=>c.orc&&c.inicio.slice(0,7)<=month).sort((a,b)=>(b.cat==='Alimentação')-(a.cat==='Alimentação')).map(c=>{const I=orcInfo(c,month,marcas);const pct=Math.min(100,I.tot?I.gasto/I.tot*100:0);return `<div class="card" style="margin-bottom:12px"><div class="ch"><b>${esc(c.nome)}</b><span class="muted">${MN[+month.slice(5)-1]}</span></div><div class="cl"><span class="muted">Já gasto</span><b class="num">${brl(I.gasto)}</b><span class="muted num">de ${brl(I.tot)}</span></div><div class="cbar"><i style="width:${pct}%"></i></div><div class="cn"><span>Falta: <b class="num">${brl(I.falta)}</b>${tkConta()&&c.cat==='Alimentação'?` · saldo no ticket ${brl(ticketSaldo())}`:''}</span></div><button class="btn" type="button" data-gasto="${esc(I.oid)}">+ Lançar gasto</button></div>`}).join('');
+  const orcH=orcBlock(month);$('orcHome').innerHTML=orcBlock(TODAY.slice(0,7)<FIRST?FIRST:month);
   document.querySelectorAll('[data-agr]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.agr===agrup));
   {const tot=ym=>{const t={};for(const o of L.concat(B.buys)){if(o.tipo!=='d'||o.fat||!o.data.startsWith(ym))continue;const k=o.cat||'Outro';t[k]=(t[k]||0)+o.valor}return t};
    const a=tot(month),pm=addM(month,-1),b=month>FIRST?tot(pm):null;const ks=Object.keys(a).sort((x,y)=>a[y]-a[x]);const mx=Math.max(1,...ks.map(k=>a[k]),...(b?Object.values(b):[]));
@@ -966,7 +1002,7 @@ $('sReset').addEventListener('click',()=>{S=JSON.parse(JSON.stringify(DEF));save
 /* ---------- interactions ---------- */
 /* ---------- v3: telas novas ---------- */
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-const shade=i=>`color-mix(in srgb,var(--ink) ${Math.max(18,92-i*14)}%,var(--bg))`;
+const shade=i=>`color-mix(in srgb,var(--acc) ${Math.max(18,92-i*14)}%,var(--bg))`;
 const mmyy=s=>MN[+s.slice(5,7)-1].slice(0,3).toLowerCase()+'/'+s.slice(2,4);
 let toastT=null;function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),1800)}
 function subRender(){try{if(tab==='aj')ajRender();if(tab==='rel')relRender();else if(tab==='plan')planRender();else if(tab==='div')divRender();else if(tab==='des')desRender();else if(tab==='busca')buscaRender();else if(tab==='aj')lockInfo()}catch(e){console.error(e)}}
@@ -1056,7 +1092,11 @@ $('expCsv').addEventListener('click',()=>{const B=buildScen(S);const nm=id=>id?'
 $('expJson').addEventListener('click',()=>{dl('plano-copia-'+TODAY+'.json',JSON.stringify({contas,marcas,cfg},null,1),'application/json');toast('Cópia baixada')});
 
 /* ajustes: categorias e cartões */
-function ajRender(){const cnt={};for(const c of contas)cnt[c.tipo+':'+c.cat]=(cnt[c.tipo+':'+c.cat]||0)+1;
+const CORES=[['preto','Preto','#111111'],['verde','Verde','#0f766e'],['azul','Azul','#1d4ed8'],['roxo','Roxo','#6d28d9'],['vinho','Vinho','#9f1239'],['laranja','Laranja','#c2410c'],['rosa','Rosa','#be185d']];
+function applyCor(c){if(c&&c!=='preto')document.documentElement.dataset.acc=c;else delete document.documentElement.dataset.acc}
+{let c=null;try{c=localStorage.getItem('plano-cor')}catch(e){}applyCor(c)}
+$('ajCor').addEventListener('click',e=>{const b=e.target.closest('[data-cor]');if(!b)return;try{localStorage.setItem('plano-cor',b.dataset.cor)}catch(x){}applyCor(b.dataset.cor);ajRender();render()});
+function ajRender(){const cur=document.documentElement.dataset.acc||'preto';$('ajCor').innerHTML=CORES.map(([k,n,c])=>`<button type="button" data-cor="${k}" aria-label="${n}" aria-pressed="${k===cur}" style="background:${c}"></button>`).join('');const cnt={};for(const c of contas)cnt[c.tipo+':'+c.cat]=(cnt[c.tipo+':'+c.cat]||0)+1;
   const box=(t,l)=>`<div class="li"><div class="top2"><b>${t==='d'?'Despesas':'Entradas'}</b><button class="lnk" type="button" data-catnew="${t}">+ Nova</button></div><div class="chips" style="margin-top:6px">${l.map(c=>`<button type="button" data-cat="${t}|${esc(c)}"${CATFIX.includes(c)?' title="Categoria fixa"':''}>${esc(c)} <small class="muted">${cnt[t+':'+c]||0}</small>${CATFIX.includes(c)?'':' ✎'}</button>`).join('')}</div></div>`;
   $('ajCats').innerHTML='<div class="lst">'+box('d',CATD)+box('e',CATE)+'</div>';
   $('ajCards').innerHTML='<div class="lst">'+CARDS().map(cd=>`<form class="li cardf" data-card="${esc(cd.id)}"><div class="top2"><b>${esc(cd.nome)}</b><span class="muted num">limite ${brl0(cd.limite)}</span></div>
